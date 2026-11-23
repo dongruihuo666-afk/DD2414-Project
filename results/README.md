@@ -16,3 +16,8 @@ was verified and published on 20 November. It records both completed, untouched
 pretraining-checkpoint evaluations (1.9571% / 1.6342% Vehicle IoU), with no probe
 or GT adaptation. Their archived segmentation decoder is untrained; read that
 limitation and the separate supervised results in the report before comparison.
+
+The [RPL per-epoch export](depth_study_epochs_20261123/README.md) contains
+pretraining and supervised curves, archived configurations, epoch 4/5 scene
+metrics, and two matched sets of prediction and GT masks. The index documents
+the missing first-epoch training log prefixes.

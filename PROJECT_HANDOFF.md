@@ -6,6 +6,31 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## RPL per-epoch export — 2026-11-23
+
+- The [results export](results/depth_study_epochs_20261123/README.md) contains
+  the two arms' 50 pretraining validation epochs, training loss means for
+  epochs 2–50, five supervised epochs, 600 paired scene rows for supervised
+  epochs 4/5, and two matched mask sheets using eight existing panels.
+  Provenance includes the archived configs, trainer commit and input hashes.
+- `tools/export_depth_study.py` reads the verified backup manifest, aggregates
+  logged updates, checks each validation summary and sums per-frame counts.
+  The results README gives the CPU-only Slurm collection command and local
+  writer command. The report and results index link the exported tables.
+- Actual archive checks passed for both arms: SHA-256 inputs, contiguous
+  recovered update ranges, 6,019 matching unique validation tokens and
+  150 scenes in each epoch 4/5 evaluation, and exact pooled scene counts.
+  All ten supervised metric rows were checked against their saved counts.
+  CSV validation values also match the previous verified local summaries.
+  All eight copied panels match the archive pixels. Source, links and diff
+  checks passed.
+- Both epoch 1 training means remain blank because only 3,376 / 2,626 of
+  5,626 updates are in the shared archive. The short CPU request for eowyn
+  returned that the node was busy. When eowyn is available, use the documented
+  optional original-log input to recover the checkpoint-committed prefixes.
+  Epoch 1 validation is complete. The DINO-only depth-loss cells are
+  inapplicable because that objective was disabled.
+
 ## Published direct checkpoint results — 2026-11-20
 
 - Both requested untouched-checkpoint evaluations completed on 16 November;
