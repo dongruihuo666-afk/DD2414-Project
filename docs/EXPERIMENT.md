@@ -78,3 +78,44 @@ their preprocessing and arguments to the checkpoint being evaluated.
 [Results](../results/README.md) indexes the retained benchmark summaries.
 Original commands, detailed configurations and reports can be recovered from
 the source tag. Check running jobs directly before using an old status record.
+
+## Adaptive supervised continuation
+
+The two archived end-to-end segmentation checkpoints at epoch 5 are the parents
+of this continuation. Each restores its model, AdamW state, sampler, RNG and
+five complete validation records. It uses the original supervised losses,
+training split, BF16 batch size one, 448×800 inputs and ten radar sweeps with
+velocity. The five-epoch cosine schedule is held at its final learning rate of
+2e-5 for subsequent updates. No pretraining or teacher forward is part of these
+runs.
+
+Each arm stops independently after at least 10 total supervised epochs when
+four consecutive full validation epochs have failed to improve Vehicle IoU by
+0.20 percentage points over the current reference. The reference starts at
+the best archived validation score and updates on meaningful gains. The maximum
+is 20 total supervised epochs. The summary identifies the highest observed IoU
+and its checkpoint separately from the stop epoch and its metrics. Use a shared
+epoch for a matched-budget comparison between arms, and report their stopping
+epochs and best validation scores separately. This is validation-based model
+selection on the official validation set.
+
+From a committed RPL deployment, submit the workflow with:
+
+```bash
+bash cluster_rpl/submit_depth_finetune_extension.sh /absolute/path/settings.json UPLOAD_JOB_ID
+```
+
+Omit the upload ID if the dataset has been staged and the transfer has already
+been verified. The settings JSON supplies `commit`, `node`, `data_root`,
+`run_root`, `archive`, `evidence`, `env_prefix`, `bevcar_source`,
+`gpus_per_experiment` (5 for the inherited configuration), and
+`workers_per_rank` (0). The archive must contain the 4th and 5th supervised
+epoch checkpoints and the verified backup manifest. Use a fresh run and
+evidence directory.
+
+The workflow runs a CPU dataset/checkpoint audit and a one-GPU update/resume
+pilot first. Each arm then uses one GPU and can checkpoint and resume across
+three dependent 47-hour windows. A convergence stop makes later windows skip
+training. The shared evidence directory contains `jobs.tsv`, Slurm logs,
+admission records and per-arm summaries. The pinned data node holds the dataset
+and training checkpoints.

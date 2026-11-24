@@ -155,6 +155,12 @@ def load_training_checkpoint(path, *, model, optimizer, scaler, sampler,
                              expected_run_config, map_location):
     """Load and validate a local checkpoint, then restore RNG last."""
     payload = torch.load(Path(path), map_location=map_location, weights_only=False)
+    return restore_training_checkpoint(payload, model=model, optimizer=optimizer, scaler=scaler,
+                                       sampler=sampler, expected_run_config=expected_run_config)
+
+
+def restore_training_checkpoint(payload, *, model, optimizer, scaler, sampler, expected_run_config):
+    """Restore state from an already inspected checkpoint payload."""
     if payload.get('schema_version') != CHECKPOINT_SCHEMA_VERSION:
         raise ValueError('unsupported training checkpoint schema')
     expected_digest = _canonical_digest(expected_run_config)

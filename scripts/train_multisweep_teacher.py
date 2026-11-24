@@ -35,7 +35,8 @@ from dd2414.evaluation.radar_controls import RADAR_MODES, radar_for_mode, wrong_
 from dd2414.data.manifest import IndexedSubset, validate_scaling_manifest
 from dd2414.evaluation.probe import reset_seeds
 from dd2414.losses.supervised import SimpleLoss
-from dd2414.runtime.checkpoints import load_training_checkpoint, save_training_checkpoint
+from dd2414.runtime.checkpoints import load_training_checkpoint, restore_training_checkpoint, save_training_checkpoint
+from dd2414.runtime.finetune_extension import PARENT_EPOCHS, check_parent, stop_decision
 from dd2414.runtime.provenance import check_camera_source_provenance, check_continuation_source
 
 STOP = False
@@ -144,6 +145,19 @@ def model_inputs(batch, device, velocity_mode):
 
 def main():
     args = parse_args()
+    extension = hasattr(args, 'finetune_parent')
+    if extension != bool(getattr(args, 'finetune_parent_sha256', None)):
+        raise ValueError('Supervised continuation requires its checkpoint and SHA-256')
+    early_stop_defaults = dict(early_stop_min_epochs=10, early_stop_patience=4, early_stop_min_delta=.002)
+    if extension:
+        for key, value in early_stop_defaults.items():
+            setattr(args, key, getattr(args, key, value))
+    elif any(hasattr(args, key) for key in early_stop_defaults):
+        raise ValueError('Early stopping settings require a supervised continuation')
+    if extension and (args.distributed or args.checkpoint or args.mode != 'finetune'
+                      or args.training_profile != 'random-metric-bev'
+                      or args.train_samples != 28130 or args.val_samples != 6019):
+        raise ValueError('Supervised continuation requires single-GPU full-split metric-BEV finetuning')
     if args.distributed:
         from train_depth_ddp import run
         return run(args)
@@ -222,7 +236,7 @@ def main():
         continuation.update(sha256=actual_hash, path=str(args.pretrain_initial_checkpoint.resolve()),
                             additional_epochs=args.epochs, total_pretraining_epochs=5+args.epochs)
         del source
-    if args.mode != 'pretrain' and not args.initial_camera_probe:
+    if args.mode != 'pretrain' and not args.initial_camera_probe and not extension:
         if args.checkpoint is None:
             raise ValueError('downstream requires a completed new double-distillation checkpoint')
         source = torch.load(args.checkpoint, map_location='cpu', weights_only=False)
@@ -284,6 +298,7 @@ def main():
     criterion = SimpleLoss(2.13).to(device)
     config = {k:str(v.resolve()) if isinstance(v,Path) else v for k,v in vars(args).items()
               if k not in ['resume','stop_after_updates','checkpoint_every','print_every']}
+    semantic_options = set(config) - {'checkpoint'}
     config.update(experiment='baseline_multisweep_double_distillation',
         source_checkpoint_sha256=digest_file(args.checkpoint) if args.checkpoint else None,
         manifest_sha256=manifest['manifest_sha256'], train_samples=count,
@@ -322,6 +337,16 @@ def main():
     directory = args.run_dir
     directory.mkdir(parents=True, exist_ok=True)
     checkpoint = directory/'checkpoints/latest.pt'
+    if extension:
+        if digest_file(args.finetune_parent) != args.finetune_parent_sha256:
+            raise ValueError('Supervised parent SHA-256 mismatch')
+        parent = torch.load(args.finetune_parent, map_location='cpu', weights_only=False)
+        original = check_parent(parent, config, semantic_options)
+        config.update(source_checkpoint_sha256=original['source_checkpoint_sha256'],
+                      original_finetune_commit=original['source_code_commit'],
+                      lr_schedule_epochs=PARENT_EPOCHS,
+                      extension_implementation_sha256=digest_file(
+                          ROOT/'src/dd2414/runtime/finetune_extension.py'))
     progress = dict(epoch=0, update=0, samples_seen=0, training_seconds=0.,
         wall_seconds=0., validations={}, latest={}, object_velocity_sum=[0.,0.], object_count=0)
     if args.resume:
@@ -330,11 +355,24 @@ def main():
             scaler=scaler, sampler=sampler, expected_run_config=config, map_location='cpu')
     elif checkpoint.exists() or (directory/'config.json').exists():
         raise FileExistsError('output exists; use --resume or a new directory')
+    elif extension:
+        progress = restore_training_checkpoint(parent, model=model, optimizer=optimizer,
+            scaler=scaler, sampler=sampler, expected_run_config=original)
+    if extension:
+        del parent
     atomic_json_write(config, directory/'config.json')
     writer = SummaryWriter(str(directory/'tensorboard'), purge_step=progress['update'])
     start, prior = time.monotonic(), progress['wall_seconds']
-    total_updates = math.ceil(count/args.batch_size)*args.epochs
+    schedule_epochs = PARENT_EPOCHS if extension else args.epochs
+    total_updates = math.ceil(count/args.batch_size)*schedule_epochs
     state = 'running'
+
+    def early_stop():
+        if not extension:
+            return None
+        return stop_decision(progress['validations'], minimum_epochs=args.early_stop_min_epochs,
+            patience=args.early_stop_patience, min_delta=args.early_stop_min_delta,
+            epoch_limit=args.epochs, validation_samples=args.val_samples)
 
     def status(state='running', **extra):
         speed = progress['samples_seen']/max(progress['training_seconds'],1e-9)
@@ -348,6 +386,8 @@ def main():
             eta_training_seconds=max(args.epochs*count-progress['samples_seen'],0)/max(speed,1e-9),
             throughput_scope='optimizer steps including input wait, excluding checkpoints and validation',
             gpu=query_nvidia_smi(), **extra)
+        if extension:
+            value['early_stopping'] = early_stop()
         atomic_json_write(value, directory/'status.json')
         return value
 
@@ -444,6 +484,11 @@ def main():
         for key in ['vehicle_iou','precision','recall','f1']:
             if result.get(key) is not None:
                 writer.add_scalar('validation/'+key,result[key],sampler.epoch)
+        if extension:
+            print('EARLY_STOP '+json.dumps(early_stop()), flush=True)
+            save_training_checkpoint(directory/f'checkpoints/epoch{sampler.epoch:03d}.pt',
+                model=model,optimizer=optimizer,scaler=scaler,sampler=sampler,
+                progress=progress,run_config=config)
         save()
 
     def train_mode():
@@ -461,7 +506,8 @@ def main():
         validate_pending()
         status()
         with (directory/'metrics.jsonl').open('a') as log:
-            while sampler.epoch < args.epochs and not STOP:
+            while (sampler.epoch < args.epochs and not STOP
+                   and not (early_stop() or {}).get('stop_reason')):
                 train_mode()
                 loader = DataLoader(subset,sampler=sampler,batch_size=args.batch_size,
                     num_workers=args.num_workers,pin_memory=True,
@@ -547,18 +593,28 @@ def main():
                 save()
                 if sampler.epoch != epoch_before:
                     validate_pending()
-                    save_training_checkpoint(directory/f'checkpoints/epoch{sampler.epoch:03d}.pt',
-                        model=model,optimizer=optimizer,scaler=scaler,sampler=sampler,
-                        progress=progress,run_config=config)
+                    if not extension:
+                        save_training_checkpoint(directory/f'checkpoints/epoch{sampler.epoch:03d}.pt',
+                            model=model,optimizer=optimizer,scaler=scaler,sampler=sampler,
+                            progress=progress,run_config=config)
                 if state == 'partial':
                     break
-            state = 'complete' if sampler.epoch >= args.epochs else 'partial'
+            decision = early_stop()
+            state = 'complete' if sampler.epoch >= args.epochs or (decision or {}).get('stop_reason') else 'partial'
             save()
         if frozen and state_digest(backbone) != initial_digest:
             raise RuntimeError('frozen backbone parameters or BatchNorm buffers changed')
         telemetry = status(state)
-        atomic_json_write(dict(status=state,config=config,progress=progress,telemetry=telemetry,
-            final_validation=progress['validations'].get(str(args.epochs))),directory/'summary.json')
+        endpoint = decision['validated_epoch'] if extension else args.epochs
+        summary = dict(status=state,config=config,progress=progress,telemetry=telemetry,
+            final_validation=progress['validations'].get(str(endpoint)))
+        if extension:
+            best_epoch = decision['best_epoch']
+            trained_run = args.finetune_parent.parent if best_epoch <= PARENT_EPOCHS else checkpoint.parent
+            summary.update(early_stopping=decision,
+                           best_validation=progress['validations'][str(best_epoch)],
+                           best_checkpoint=str(trained_run/f'epoch{best_epoch:03d}.pt'))
+        atomic_json_write(summary,directory/'summary.json')
         print('MULTISWEEP_'+state.upper(),flush=True)
     except Exception as error:
         status('failed',message=f'{type(error).__name__}: {error}')

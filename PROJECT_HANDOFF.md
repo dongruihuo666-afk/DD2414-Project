@@ -6,6 +6,29 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Adaptive GT fine-tuning continuation — 2026-11-24
+
+- Added the supervised continuation option to the multi-sweep trainer, its
+  checkpoint/plateau logic, and the RPL audit, pilot and dependent job
+  launchers. See [Adaptive supervised continuation](docs/EXPERIMENT.md#adaptive-supervised-continuation)
+  for the reproduction command and settings. Both arms resume their archived
+  epoch-5 supervised model, optimizer, sampler, RNG and validation history.
+- Keep the original endpoint LR (2e-5), data split, ten sweeps, velocity input,
+  BF16 and batch size one. Each arm stops on a full-validation IoU plateau
+  (0.20 percentage points, patience 4, minimum epoch 10) or at epoch 20.
+  Summaries preserve both stop-epoch and best-validation results. The budget
+  can differ by arm, so also compare Vehicle IoU at shared epochs.
+- Local checks: the CPU regression suite passed 203 tests with local
+  Gloo/IPC enabled, including four continuation regressions. Source, shell
+  syntax, and documentation checks passed. Production is gated on the
+  allocated dataset/checkpoint audit and the three-update CUDA/resume pilot
+  for each arm. The new run must finish before reporting convergence or IoU.
+- The old eowyn dataset copy was removed and no shared nuScenes copy was
+  available. The 2026-11-24 submission stages the same workstation dataset
+  to isengard using a CPU-only transfer; both training arms use one RTX 3080
+  per job. Job manifests and logs are under
+  `.cache/finetune-extension-20261124` on the RPL project account.
+
 ## RPL per-epoch export — 2026-11-23
 
 - The [results export](results/depth_study_epochs_20261123/README.md) contains

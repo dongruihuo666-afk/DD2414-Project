@@ -32,6 +32,14 @@ def parse_args(argv=None):
     p.add_argument('--metric-depth-weight', type=float, default=.05)
     p.add_argument('--metric-depth-sigma', type=float, default=2.)
     p.add_argument('--epochs', type=int, default=2)
+    p.add_argument('--finetune-parent', type=Path, default=argparse.SUPPRESS,
+                   help='Completed five-epoch supervised checkpoint to extend.')
+    p.add_argument('--finetune-parent-sha256', default=argparse.SUPPRESS,
+                   help='Verified hash for the supervised parent.')
+    p.add_argument('--early-stop-min-epochs', type=int, default=argparse.SUPPRESS)
+    p.add_argument('--early-stop-patience', type=int, default=argparse.SUPPRESS)
+    p.add_argument('--early-stop-min-delta', type=float, default=argparse.SUPPRESS,
+                   help='Minimum absolute Vehicle IoU gain, in fractions.')
     p.add_argument('--batch-size', type=int, default=3)
     p.add_argument('--num-workers', type=int, default=8)
     p.add_argument('--seed', type=int, default=125)
