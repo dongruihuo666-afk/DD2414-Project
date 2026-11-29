@@ -1,0 +1,340 @@
+"""Two-rank full-data comparison of direct GT training and DINO then GT."""
+
+from _bootstrap import enable_source_package
+
+enable_source_package()
+
+import argparse
+from contextlib import nullcontext
+import json
+import math
+import os
+from pathlib import Path
+import time
+
+import torch
+import torch.distributed as dist
+from torch.nn.parallel import DistributedDataParallel
+from torch.utils.data import DataLoader
+
+from dd2414.data.manifest import IndexedSubset, validate_scaling_manifest
+from dd2414.evaluation.followup import labels_from_batch, load_datasets, official_counts, supervised_loss
+from dd2414.evaluation.probe import metrics_from_counts, reset_seeds
+from dd2414.losses.supervised import SimpleLoss
+from dd2414.models.metric_bev import build_metric_model, configure_metric_pretraining
+from dd2414.models.multisweep import configure, prepare_bevcar_inputs
+from dd2414.objectives.metric_bev import MetricPretrainingForward, metric_pretraining_loss
+from dd2414.runtime.distributed import (
+    AcknowledgedDistributedSampler, SeededEpochDataset, any_rank, load_ddp_checkpoint,
+    mean_scalars, rank_zero_call, require_completed_ddp_pretraining, save_ddp_checkpoint,
+    validation_shard,
+)
+from dd2414.runtime.fullsize import atomic_json_write, learning_rate_at_step
+from dd2414.runtime.provenance import code_commit, digest_file, state_digest
+from dd2414.teachers.dino import load_teacher
+
+
+TRAIN_SAMPLES = 28130
+VAL_SAMPLES = 6019
+WORLD_SIZE = 2
+GT_BATCH = 40
+GT_UPDATES = 25000
+DINO_EPOCHS = 50
+SEED = 125
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('phase', choices=('gt-only', 'dino-pretrain', 'dino-gt'))
+    for name in ('data-root', 'manifest', 'bevcar-source', 'imagenet-weights', 'run-dir'):
+        parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--imagenet-sha256', required=True)
+    parser.add_argument('--parent', type=Path)
+    parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--stop-after-updates', type=int)
+    args = parser.parse_args()
+    if (args.phase == 'dino-gt') != bool(args.parent):
+        parser.error('Only dino-gt takes a completed DINO pretraining checkpoint')
+    if args.stop_after_updates is not None and args.stop_after_updates < 1:
+        parser.error('The update stop must be positive')
+    args.seed = SEED
+    args.teacher_resolution = (448, 798)
+    args.image_weight, args.bev_weight = .2, .8
+    return args
+
+
+def initialize_imagenet(backbone, path, sha256):
+    """Load the official ImageNet-1K V1 backbone, keeping project-specific layers."""
+    if not sha256.startswith('63fe2227') or digest_file(path) != sha256:
+        raise ValueError('ResNet101 ImageNet-1K V1 SHA-256 mismatch')
+    state = torch.load(path, map_location='cpu', weights_only=True)
+    encoder = backbone.student.encoder
+    trunk = {}
+    for source, target in (('conv1', '0'), ('bn1', '1'), ('layer1', '4'), ('layer2', '5')):
+        trunk.update({target + name[len(source):]: value for name, value in state.items()
+                      if name.split('.')[0] == source})
+    encoder.backbone.load_state_dict(trunk, strict=True)
+    encoder.layer3.load_state_dict({k.removeprefix('layer3.'): v for k, v in state.items()
+                                    if k.startswith('layer3.')}, strict=True)
+    return state_digest(backbone)
+
+
+class SupervisedForward(torch.nn.Module):
+    def __init__(self, backbone):
+        super().__init__()
+        self.backbone = backbone
+
+    def forward(self, inputs):
+        student = self.backbone.student
+        features, _, _ = self.backbone.features(inputs)
+        flips = (student.bev_flip1_index, student.bev_flip2_index) if student.rand_flip else None
+        output = student.decoder(features, flips)
+        return output['segmentation'], output['instance_center'], output['instance_offset']
+
+
+def stream_batches(dataset, sampler, rank):
+    """Carry accumulation across epoch boundaries so every GT update sees 40 samples."""
+    while True:
+        dataset.epoch = sampler.epoch
+        loader = DataLoader(dataset, sampler=sampler, batch_size=1, num_workers=0,
+                            pin_memory=True, generator=torch.Generator().manual_seed(SEED + sampler.epoch + 1000*rank))
+        for positions, batch in loader:
+            sampler.acknowledge(len(positions))
+            yield batch
+
+
+def load_parent(backbone, path, config):
+    parent = torch.load(path, map_location='cpu', weights_only=False)
+    require_completed_ddp_pretraining(parent)
+    original = parent['run_config']
+    for key in ('imagenet_sha256', 'initial_state_sha256', 'manifest_sha256', 'bevcar_sha256', 'source_code_commit'):
+        if original[key] != config[key]:
+            raise ValueError(f'DINO initialization mismatch for {key}')
+    if original['phase'] != 'dino-pretrain' or original['epochs'] != DINO_EPOCHS:
+        raise ValueError('Expected this study’s completed DINO phase')
+    backbone.load_state_dict(parent['model'], strict=True)
+
+
+def validate(model, dataset, manifest, device, *, teacher, args, stop_requested, progress):
+    """Use one set of weights on uneven shards; pool confusion counts before IoU."""
+    model.eval()
+    model.backbone.student.rand_flip = False
+    for buffer in model.buffers():
+        dist.broadcast(buffer, src=0)
+    selected = manifest['val']['dataset_indices']
+    indices = validation_shard(selected, dist.get_rank(), dist.get_world_size())
+    loader = iter(DataLoader(IndexedSubset(dataset, indices), batch_size=1, num_workers=0,
+                             generator=torch.Generator().manual_seed(SEED)))
+    keys = ('loss', 'image', 'bev') if teacher is not None else ('tp', 'fp', 'fn', 'tn')
+    sums = torch.zeros(len(keys) + 1, dtype=torch.float64, device=device)
+    with torch.inference_mode(), torch.autocast('cuda', dtype=torch.bfloat16):
+        for step in range(math.ceil(len(selected)/dist.get_world_size())):
+            if step % 25 == 0 and stop_requested():
+                return None
+            if step < len(indices):
+                _, batch = next(loader)
+                if teacher is not None:
+                    loss, parts, _ = metric_pretraining_loss(batch, model, teacher, None, args, device)
+                    sums[:-1] += torch.stack((loss, parts['image'], parts['bev']))
+                else:
+                    output, _, _ = model(prepare_bevcar_inputs(batch, device))
+                    labels = labels_from_batch(batch, device)
+                    if torch.isfinite(output).all():
+                        counts = official_counts(output, labels['segmentation'], labels['valid'])
+                        sums[:-1] += sums.new_tensor([counts[key] for key in keys])
+                    else:
+                        sums[0] = float('nan')
+                sums[-1] += 1
+            if dist.get_rank() == 0 and step % 100 == 0:
+                print(f'VALIDATING update={progress["update"]} samples={step*dist.get_world_size()}/{VAL_SAMPLES}', flush=True)
+    dist.all_reduce(sums)
+    if int(sums[-1]) != VAL_SAMPLES or not torch.isfinite(sums).all():
+        raise RuntimeError('Validation coverage or finiteness check failed')
+    if teacher is not None:
+        result = dict(losses=dict(zip(keys, (sums[:-1]/VAL_SAMPLES).tolist())))
+    else:
+        result = metrics_from_counts(dict(zip(keys, map(int, sums[:-1].tolist()))))
+    return dict(result, samples=VAL_SAMPLES, update=progress['update'], samples_seen=progress['samples_seen'])
+
+
+def run(args, device):
+    rank = dist.get_rank()
+    root = args.run_dir
+    root.mkdir(parents=True, exist_ok=True)
+    train_dino = args.phase == 'dino-pretrain'
+    train_batch = WORLD_SIZE if train_dino else GT_BATCH
+    accumulation = train_batch // WORLD_SIZE
+    dino_updates_per_epoch = TRAIN_SAMPLES // WORLD_SIZE
+    total_updates = DINO_EPOCHS*dino_updates_per_epoch if train_dino else GT_UPDATES
+    manifest = json.loads(args.manifest.read_text())
+    validate_scaling_manifest(manifest)
+    if manifest['seed'] != SEED:
+        raise ValueError('Unexpected full-data split seed')
+    backbone = build_metric_model(device, SEED, args.bevcar_source)
+    initial_sha = initialize_imagenet(backbone, args.imagenet_weights, args.imagenet_sha256)
+    datasets = load_datasets(args, manifest, 10, resolution=(448, 800))
+    for dataset in datasets:
+        dataset.data_aug_conf['checkpoint_era_resize'] = True
+    if not train_dino:
+        datasets[0].data_aug_conf.update(resize_lim=[.8, 1.2], crop_offset=89)
+        datasets[0].do_shuffle_cams = True
+    subset = SeededEpochDataset(IndexedSubset(datasets[0], manifest['scales']['full']['dataset_indices']), SEED)
+    sampler = AcknowledgedDistributedSampler(subset, SEED, rank, WORLD_SIZE)
+    config = dict(phase=args.phase, mode='pretrain' if train_dino else 'finetune',
+                  source_code_commit=code_commit(), imagenet_sha256=args.imagenet_sha256,
+                  initial_state_sha256=initial_sha, manifest_sha256=manifest['manifest_sha256'],
+                  bevcar_sha256=digest_file(args.bevcar_source/'nets/voxelnet.py'),
+                  parent_sha256=rank_zero_call(lambda: digest_file(args.parent)) if args.parent else None,
+                  epochs=DINO_EPOCHS if train_dino else None, train_samples=TRAIN_SAMPLES, val_samples=VAL_SAMPLES,
+                  distributed_training=dict(updates_per_epoch=dino_updates_per_epoch if train_dino else None,
+                      ranks=WORLD_SIZE, per_rank_batch=1, effective_batch=train_batch, accumulation=accumulation),
+                  total_updates=total_updates, image_resolution=[448,800], nsweeps=10, velocity='full', seed=SEED,
+                  precision='bf16', augmentation='official-style (GT only)', optimizer='AdamW',
+                  weight_decay=1e-5 if train_dino else 1e-4, schedule='cosine' if train_dino else 'OneCycle-linear',
+                  learning_rate=2e-4 if train_dino else 5e-4)
+    if args.parent:
+        load_parent(backbone, args.parent, config)
+    reset_seeds(SEED + rank)
+    if train_dino:
+        configure_metric_pretraining(backbone)
+        plain = MetricPretrainingForward(backbone, False)
+        teacher = load_teacher('dinov2_vits14', device)
+        if teacher.training or any(p.requires_grad for p in teacher.parameters()):
+            raise RuntimeError('DINO must stay frozen')
+        config['dino_sha256'] = rank_zero_call(lambda: digest_file(
+            Path(__file__).resolve().parents[1]/'.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth'))
+    else:
+        configure(backbone, 'finetune')
+        plain = SupervisedForward(backbone)
+        teacher = None
+    model = DistributedDataParallel(plain, device_ids=[device.index], find_unused_parameters=True)
+    parameters = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(parameters, lr=config['learning_rate'], weight_decay=config['weight_decay'])
+    scheduler = (None if train_dino else torch.optim.lr_scheduler.OneCycleLR(
+        optimizer, max_lr=5e-4, total_steps=GT_UPDATES+100, pct_start=.05,
+        cycle_momentum=False, anneal_strategy='linear'))
+    scaler = torch.amp.GradScaler('cuda', enabled=False)
+    criterion = SimpleLoss(2.13).to(device)
+    checkpoint = root/'checkpoints/latest.pt'
+    progress = dict(epoch=0, update=0, samples_seen=0, training_seconds=0., validations={}, latest={})
+    if args.resume:
+        progress = load_ddp_checkpoint(checkpoint, model=backbone, optimizer=optimizer, scaler=scaler,
+                                       sampler=sampler, config=config, device=device)
+        if scheduler is not None:
+            scheduler.load_state_dict(progress['scheduler'])
+    elif checkpoint.exists() or (root/'config.json').exists():
+        raise FileExistsError('Run already exists; resume explicitly')
+
+    def save():
+        progress.update(epoch=sampler.epoch, scheduler=scheduler.state_dict() if scheduler else None)
+        save_ddp_checkpoint(checkpoint, model=backbone, optimizer=optimizer, scaler=scaler,
+                            sampler=sampler, progress=progress, config=config, device=device)
+
+    def stop_requested():
+        return any_rank(rank == 0 and (root/'REQUEST_CHECKPOINT').exists(), device)
+
+    def finish_validation():
+        at_end = progress['update'] == total_updates
+        key = 'final' if at_end and sampler.position else str(sampler.epoch)
+        if (sampler.epoch == 0 and not at_end) or key in progress['validations']:
+            return True
+        row = validate(plain, datasets[1], manifest, device, teacher=teacher, args=args,
+                       stop_requested=stop_requested, progress=progress)
+        if row is None:
+            return False
+        progress['validations'][key] = row
+        save()
+
+        def record():
+            target = root/f'checkpoints/update{progress["update"]:07d}.pt'
+            if not target.exists():
+                os.link(checkpoint, target)
+            atomic_json_write(row, root/f'validation/{key}.json')
+            print('VALIDATION '+json.dumps(dict(epoch=key, **row)), flush=True)
+        rank_zero_call(record)
+        return True
+
+    rank_zero_call(lambda: atomic_json_write(config, root/'config.json'))
+    if not args.resume:
+        save()
+    batches = stream_batches(subset, sampler, rank)
+    validated = finish_validation()
+    while validated and progress['update'] < total_updates and not stop_requested():
+        started = time.monotonic()
+        model.train()
+        backbone.student.rand_flip = not train_dino
+        if train_dino:
+            backbone.student.decoder.eval()
+            optimizer.param_groups[0]['lr'] = learning_rate_at_step(
+                2e-4, progress['update'], total_updates, dino_updates_per_epoch, .1)
+        optimizer.zero_grad(set_to_none=True)
+        losses = []
+        prior_epoch = sampler.epoch
+        for micro_step in range(accumulation):
+            batch = next(batches)
+            sync = nullcontext() if micro_step + 1 == accumulation else model.no_sync()
+            with sync:
+                with torch.autocast('cuda', dtype=torch.bfloat16):
+                    if train_dino:
+                        loss, _, _ = metric_pretraining_loss(batch, model, teacher, None, args, device)
+                    else:
+                        tensors = model(prepare_bevcar_inputs(batch, device))
+                        loss, _, _ = supervised_loss(
+                            backbone.student, (None, None, *tensors), labels_from_batch(batch, device), criterion)
+                    # Match the scale of the five summed means over batches of eight.
+                    scaled = loss if train_dino else loss * (WORLD_SIZE/8)
+                if any_rank(not torch.isfinite(loss), device):
+                    raise RuntimeError('Non-finite training loss')
+                scaled.backward()
+            losses.append(loss.detach())
+        norm = torch.nn.utils.clip_grad_norm_(parameters, 5.)
+        if any_rank(not torch.isfinite(norm), device):
+            raise RuntimeError('Non-finite gradient norm')
+        optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
+        progress['update'] += 1
+        progress['samples_seen'] += train_batch
+        progress['training_seconds'] += time.monotonic()-started
+        progress['latest'] = mean_scalars(dict(loss=torch.stack(losses).mean(), gradient_norm=norm), device)
+        interval = 25 if train_dino else 5
+        if progress['update'] % interval == 0 and rank == 0:
+            print('TRAIN '+json.dumps(dict(update=progress['update'], samples_seen=progress['samples_seen'],
+                epoch=progress['samples_seen']/TRAIN_SAMPLES, learning_rate=optimizer.param_groups[0]['lr'],
+                samples_per_second=progress['samples_seen']/progress['training_seconds'], **progress['latest'])),
+                flush=True)
+        if progress['update'] % (250 if train_dino else 50) == 0:
+            save()
+        if sampler.epoch != prior_epoch or progress['update'] == total_updates:
+            save()
+            validated = finish_validation()
+        if args.stop_after_updates and progress['update'] >= args.stop_after_updates:
+            break
+    save()
+    complete = progress['update'] == total_updates and validated
+    status = 'complete' if complete else 'partial'
+    rank_zero_call(lambda: atomic_json_write(
+        dict(status=status, config=config, progress=progress), root/'summary.json'))
+
+
+def main():
+    args = parse_args()
+    ranks = int(os.environ['LOCAL_WORLD_SIZE'])
+    rank = int(os.environ['LOCAL_RANK'])
+    if ranks != WORLD_SIZE or torch.cuda.device_count() != WORLD_SIZE:
+        raise RuntimeError('This study uses two visible GPUs and two local ranks')
+    torch.cuda.set_device(rank)
+    if not torch.cuda.is_bf16_supported():
+        raise RuntimeError('BF16 GPU support is required')
+    torch.set_num_threads(2)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    dist.init_process_group('nccl')
+    try:
+        run(args, torch.device('cuda', rank))
+    finally:
+        dist.destroy_process_group()
+
+
+if __name__ == '__main__':
+    main()

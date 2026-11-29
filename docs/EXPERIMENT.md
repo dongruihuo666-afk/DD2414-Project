@@ -119,3 +119,43 @@ three dependent 47-hour windows. A convergence stop makes later windows skip
 training. The shared evidence directory contains `jobs.tsv`, Slurm logs,
 admission records and per-arm summaries. The pinned data node holds the dataset
 and training checkpoints.
+
+## ImageNet initialized supervised comparison
+
+Both arms start from the same student weights and the pinned torchvision
+ResNet101 ImageNet-1K V1 backbone. They share the 448×800 metric-BEV model,
+BEVCar VoxelNet, ten radar sweeps, radar velocity and the official nuScenes
+scene split. The direct GT arm updates the student and decoder from the first
+step. The DINO arm runs 50 epochs of image and fused-BEV distillation with a
+frozen teacher, then starts a fresh AdamW optimizer for the same GT protocol.
+The depth probability lifting module is trainable in both arms. The only
+pretraining objectives in the DINO arm are the two DINO feature terms.
+
+Both GT stages use two GPUs, BF16 and one sample per rank with 20 microsteps
+per optimizer update. Each runs 25,000 updates and sees 1,000,000 labeled
+samples. The optimizer uses AdamW at weight decay 1e-4 and the checkpoint-era
+linear OneCycle schedule with peak LR 5e-4. It sums gradients at the scale of
+five batch means over eight samples and clips at norm five. GT training applies
+camera crop/resize, camera shuffling and aligned BEV flips. BatchNorm runs on
+the physical per-rank batch; the collective and physical batch differ from the
+official Simple-BEV recipe. Every completed pass and the final GT update
+receive validation over all 6,019 keyframes from 150 scenes using global
+Vehicle IoU counts.
+
+From a committed deployment on the RPL project account, document the node-local
+dataset, run root, shared evidence directory, environment, BEVCar source,
+ImageNet weights and code commit in the deployment settings JSON. Submit:
+
+```bash
+python cluster_rpl/imagenet_gt_study.py submit --settings /absolute/path/settings.json --after-transfer JOB_ID
+```
+
+Use the auditable staging job ID while the dataset is in transit. The workflow
+first checks the full data split and asset hashes, then runs short CUDA
+forward/backward and checkpoint-resume pilots for both training recipes.
+Formal GT and DINO launches depend on that pilot. Each phase checkpoints before
+its 47-hour window expires and submits the next bounded window only after a
+planned stop. Completed DINO pretraining submits the dependent DINO GT phase.
+`jobs.tsv`, logs, audit records and per-phase summaries reside in the shared
+evidence directory. Checkpoints and validation metrics reside in the pinned
+node-local run directory.

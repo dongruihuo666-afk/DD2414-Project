@@ -1,10 +1,37 @@
 # Project handoff
 
-Branch: `experiment/rpl-depth-10sweep-velocity-study`
+Branch: `experiment/rpl-imagenet-gt-study`
 
 This branch contains the ten-sweep depth and velocity studies, including the 50-epoch experiment that trains ResNet101 from scratch.
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
+
+## ImageNet initialized GT comparison — 2026-11-29
+
+- Added `scripts/train_imagenet_gt_ddp.py` and the RPL workflow
+  `cluster_rpl/imagenet_gt_study.py` / `imagenet_gt_job.sh`. Both arms keep the
+  existing metric-BEV architecture and start from the same ImageNet-1K V1
+  ResNet101 and remaining student weights. The direct arm begins GT training
+  immediately. The other arm performs 50 DINO distillation epochs and transfers
+  the completed student into an identical fresh supervised optimizer.
+- The GT stages use 25,000 AdamW updates, effective batch 40, OneCycle at peak
+  LR 5e-4, camera crop/resize and aligned camera/radar BEV flips. Physical
+  batch is one per rank. The two new arms match each other on this recipe;
+  physical BatchNorm, BF16 and model architecture differ from the historical
+  Simple-BEV benchmark.
+- Follow [the deployment commands](docs/EXPERIMENT.md#imagenet-initialized-supervised-comparison).
+  Two dependent training launches on eowyn wait for the full dataset and asset
+  audit, then a real two-GPU update/resume pilot. Bounded subsequent segments
+  submit only after planned checkpoint exits. The node-local copy is staged
+  from the existing isengard dataset. The project account’s shared evidence
+  directory is `.cache/imagenet-gt-20261129`.
+- Actual checks: 205 CPU regressions passed, including cross-epoch sampling
+  resume and decoder flip routing. A workstation CUDA smoke on real samples
+  passed two augmented GT steps with nonzero finite gradients in the camera,
+  radar, depth lifting, fusion and decoder, and a finite DINO backward pass.
+  Local source/shell/link checks passed. A bounded eowyn CPU self-submission
+  verified the scheduler can admit continuation jobs from that node.
+  The cluster pilot gates formal launch and provides a throughput baseline.
 
 ## Adaptive GT fine-tuning continuation — 2026-11-24
 
