@@ -16,6 +16,11 @@ recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
   invokes its public CLI in an empty working directory while ignoring
   environment-supplied Python paths. The clean launch, all 206 CPU regressions,
   documentation links, and source and shell checks passed locally.
+- Pilot `1254493` passed startup and reached GT backpropagation. Its DDP reducer
+  marked learned uncertainty weights ready twice because the training loss
+  referenced them outside the DDP wrapper. Compute the same GT loss inside the
+  wrapped forward. The Gloo regression exercised accumulation and synchronized
+  backward with the learned weights. All 207 CPU tests passed.
 - Reproduce the import check with
   `python -E /path/to/checkout/scripts/train_imagenet_gt_ddp.py --help`.
   Submit the audited study with the workflow in

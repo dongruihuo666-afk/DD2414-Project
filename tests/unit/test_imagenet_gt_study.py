@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import torch
+import torch.distributed as dist
+from torch.nn.parallel import DistributedDataParallel
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
@@ -45,6 +47,35 @@ class TestImageNetGTStudy(unittest.TestCase):
             self.assertEqual(next_step, int(next(stream_batches(dataset, resumed, rank))))
             ranks.extend(first_pass)
         self.assertEqual(sorted(ranks), list(range(6)))
+
+    def test_gt_loss_keeps_uncertainty_weights_in_ddp_forward_graph(self):
+        backbone = torch.nn.Module()
+        student = backbone.student = torch.nn.Module()
+        student.rand_flip = False
+        for name in ('ce_weight', 'center_weight', 'offset_weight'):
+            setattr(student, name, torch.nn.Parameter(torch.zeros(())))
+        student.feature_weight = torch.nn.Parameter(torch.ones(()))
+        backbone.features = lambda inputs: (inputs * student.feature_weight, None, None)
+        student.decoder = lambda features, flips: dict(
+            segmentation=features, instance_center=features, instance_offset=features)
+        target = torch.ones(1, 1, 2, 2)
+        labels = dict(segmentation=target, valid=target, center=target, offset=torch.zeros_like(target))
+
+        with TemporaryDirectory() as directory:
+            address = (Path(directory) / 'rendezvous').as_uri()
+            dist.init_process_group('gloo', init_method=address, rank=0, world_size=1)
+            try:
+                model = DistributedDataParallel(SupervisedForward(backbone), find_unused_parameters=True)
+                with model.no_sync():
+                    model(2 * target, labels).backward()
+                model(2 * target, labels).backward()
+                for name in ('ce_weight', 'center_weight', 'offset_weight'):
+                    gradient = getattr(student, name).grad
+                    self.assertIsNotNone(gradient)
+                    self.assertTrue(torch.isfinite(gradient))
+                    self.assertNotEqual(float(gradient), 0.)
+            finally:
+                dist.destroy_process_group()
 
     def test_decoder_receives_bev_flips_for_gt_alignment(self):
         class Backbone(torch.nn.Module):

@@ -86,13 +86,20 @@ class SupervisedForward(torch.nn.Module):
     def __init__(self, backbone):
         super().__init__()
         self.backbone = backbone
+        self.criterion = SimpleLoss(2.13)
 
-    def forward(self, inputs):
+    def forward(self, inputs, labels=None):
         student = self.backbone.student
         features, _, _ = self.backbone.features(inputs)
         flips = (student.bev_flip1_index, student.bev_flip2_index) if student.rand_flip else None
         output = student.decoder(features, flips)
-        return output['segmentation'], output['instance_center'], output['instance_offset']
+        tensors = (output['segmentation'], output['instance_center'], output['instance_offset'])
+        if labels is None:
+            return tensors
+        # The loss reads learned uncertainty weights on the student; DDP must
+        # see their gradient paths through the result of this wrapped forward.
+        loss, _, _ = supervised_loss(student, (None, None, *tensors), labels, self.criterion)
+        return loss
 
 
 def stream_batches(dataset, sampler, rank):
@@ -208,7 +215,7 @@ def run(args, device):
             ROOT/'.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth'))
     else:
         configure(backbone, 'finetune')
-        plain = SupervisedForward(backbone)
+        plain = SupervisedForward(backbone).to(device)
         teacher = None
     model = DistributedDataParallel(plain, device_ids=[device.index], find_unused_parameters=True)
     parameters = [p for p in model.parameters() if p.requires_grad]
@@ -217,7 +224,6 @@ def run(args, device):
         optimizer, max_lr=5e-4, total_steps=GT_UPDATES+100, pct_start=.05,
         cycle_momentum=False, anneal_strategy='linear'))
     scaler = torch.amp.GradScaler('cuda', enabled=False)
-    criterion = SimpleLoss(2.13).to(device)
     checkpoint = root/'checkpoints/latest.pt'
     progress = dict(epoch=0, update=0, samples_seen=0, training_seconds=0., validations={}, latest={})
     if args.resume:
@@ -281,9 +287,7 @@ def run(args, device):
                     if train_dino:
                         loss, _, _ = metric_pretraining_loss(batch, model, teacher, None, args, device)
                     else:
-                        tensors = model(prepare_bevcar_inputs(batch, device))
-                        loss, _, _ = supervised_loss(
-                            backbone.student, (None, None, *tensors), labels_from_batch(batch, device), criterion)
+                        loss = model(prepare_bevcar_inputs(batch, device), labels_from_batch(batch, device))
                     # Match the scale of the five summed means over batches of eight.
                     scaled = loss if train_dino else loss * (WORLD_SIZE/8)
                 if any_rank(not torch.isfinite(loss), device):
