@@ -6,6 +6,24 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## RPL trainer startup recovery — 2026-11-30
+
+- Data transfer and full audit passed on eowyn. Two-rank pilot `1254226`
+  exited during imports before taking an optimizer step. The standalone
+  trainer had exposed `src/` to Python without the root that supplies
+  `utils` and `nets`.
+- The trainer now resolves the checkout root from its own path. A regression
+  invokes its public CLI in an empty working directory while ignoring
+  environment-supplied Python paths. The clean launch, all 206 CPU regressions,
+  documentation links, and source and shell checks passed locally.
+- Reproduce the import check with
+  `python -E /path/to/checkout/scripts/train_imagenet_gt_ddp.py --help`.
+  Submit the audited study with the workflow in
+  [EXPERIMENT.md](docs/EXPERIMENT.md#imagenet-initialized-supervised-comparison),
+  using fresh evidence and run directories and the existing eowyn dataset.
+  The cluster pilot must perform and resume real optimizer updates before
+  both formal jobs can start. The established training recipe is preserved.
+
 ## ImageNet initialized GT comparison — 2026-11-29
 
 - Added `scripts/train_imagenet_gt_ddp.py` and the RPL workflow

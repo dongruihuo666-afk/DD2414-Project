@@ -1,16 +1,19 @@
 """Two-rank full-data comparison of direct GT training and DINO then GT."""
 
-from _bootstrap import enable_source_package
-
-enable_source_package()
-
 import argparse
 from contextlib import nullcontext
 import json
 import math
 import os
 from pathlib import Path
+import sys
 import time
+
+from _bootstrap import enable_source_package
+
+ROOT = Path(__file__).resolve().parents[1]
+enable_source_package()
+sys.path.insert(0, str(ROOT))
 
 import torch
 import torch.distributed as dist
@@ -202,7 +205,7 @@ def run(args, device):
         if teacher.training or any(p.requires_grad for p in teacher.parameters()):
             raise RuntimeError('DINO must stay frozen')
         config['dino_sha256'] = rank_zero_call(lambda: digest_file(
-            Path(__file__).resolve().parents[1]/'.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth'))
+            ROOT/'.cache/torch/hub/checkpoints/dinov2_vits14_pretrain.pth'))
     else:
         configure(backbone, 'finetune')
         plain = SupervisedForward(backbone)

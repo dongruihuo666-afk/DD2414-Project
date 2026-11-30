@@ -1,5 +1,7 @@
-import sys
 from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 import torch
@@ -12,6 +14,16 @@ from train_imagenet_gt_ddp import SupervisedForward, stream_batches
 
 
 class TestImageNetGTStudy(unittest.TestCase):
+    def test_standalone_cli_imports_from_a_clean_working_directory(self):
+        entrypoint = ROOT/'scripts/train_imagenet_gt_ddp.py'
+        with TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, '-E', str(entrypoint), '--help'],
+                cwd=directory, text=True, capture_output=True, timeout=30,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('dino-pretrain', result.stdout)
+
     def test_stream_resumes_across_pass_boundary(self):
         class Dataset:
             def __len__(self):
