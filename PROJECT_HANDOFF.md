@@ -6,6 +6,19 @@ This branch contains the official-RGB-initialized double-distillation experiment
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Historical full-data completion record — 2026-12-04
+
+- Clarified the [results index](results/README.md) because the local benchmark
+  snapshot shows only 3 of 11 stages complete. The workstation run finished
+  all 11 stages on 9 November. Final Vehicle IoU was 51.09% with radar velocity
+  and 50.14% with velocity hidden during training.
+- Verify against the [completed result record](https://github.com/dongruihuo666-afk/DD2414-Project/blob/a69ee78da80090991bb9a04726e866146974a556/results/benchmarks.json)
+  and the workstation's
+  `fullsize_baseline/runs/official_rgb_full_10sweep_20261103/pipeline.json`.
+  The pipeline status, 11 completed stages and both final IoUs were checked.
+  The pinned values are single-seed validation results. Use the completed
+  record for comparisons and keep the mid-run file for provenance.
+
 ## Latest changes — 2026-11-14
 
 - Shortened repetitive setup/recovery explanations and rewrote the command tools
