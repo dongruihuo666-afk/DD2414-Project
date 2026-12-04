@@ -6,6 +6,34 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## RPL training progress — 2026-12-04
+
+- Published the [progress snapshot](results/imagenet_gt_progress_20261204.json)
+  and updated the [results index](results/README.md). Audit `1254496` and
+  two-GPU pilot `1254497` passed. Both arms restored a checkpoint in a fresh
+  process and reached three actual optimizer updates in the pilot. Their
+  initial model hashes match. The first formal segments, `1254498` and
+  `1254499`, checkpointed on 2 December. Continuation jobs `1254752` and
+  `1254753` are running on eowyn with two RTX 3080 GPUs each.
+- At 10:04 CET, direct GT training reached 22,875 of 25,000 updates.
+  Its latest full-validation Vehicle IoU was 51.58% at epoch 32, with a
+  best of 51.68% at epoch 27. That best is 4.13 percentage points below
+  the re-evaluated official camera-and-radar Simple-BEV checkpoint at
+  55.81%. The comparison uses the same metric definition and different
+  model architecture, training and validation coverage.
+- DINO reached 30 of 50 pretraining epochs and was validating epoch 30.
+  The latest complete distillation validation loss was 0.2030 at epoch 29,
+  with a minimum of 0.1671 at epoch 10. The DINO arm's GT phase has yet to
+  start. Continue to the configured endpoint and compare both GT arms
+  at matched supervised updates.
+- To reproduce the snapshot, inspect the recovery deployment's `jobs.tsv`
+  with `sacct -X -j JOB_IDS -P` and extract scalar rows with
+  `grep -h '^VALIDATION ' dd2414-imagenet-*.log` in the shared evidence
+  directory under `.cache/imagenet-gt-20261129/recovery-ddp-20261130`.
+  Checks covered JSON parsing, source commit, full validation coverage,
+  contiguous epochs, sample-count arithmetic, confusion metrics and
+  weighted DINO losses.
+
 ## RPL trainer startup recovery — 2026-11-30
 
 - Data transfer and full audit passed on eowyn. Two-rank pilot `1254226`
@@ -26,8 +54,7 @@ recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
   Submit the audited study with the workflow in
   [EXPERIMENT.md](docs/EXPERIMENT.md#imagenet-initialized-supervised-comparison),
   using fresh evidence and run directories and the existing eowyn dataset.
-  The cluster pilot must perform and resume real optimizer updates before
-  both formal jobs can start. The established training recipe is preserved.
+  The successful pilot and resumed jobs are documented above.
 
 ## ImageNet initialized GT comparison — 2026-11-29
 

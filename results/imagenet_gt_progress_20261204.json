@@ -1,0 +1,958 @@
+{
+  "as_of": "2026-12-04T10:04:43+01:00",
+  "source_commit": "cf060ea4e45ebda270e286545746523ba9929986",
+  "dataset": {
+    "splits": {
+      "train": {
+        "scenes": 700,
+        "samples": 28130,
+        "logs": 50
+      },
+      "val": {
+        "scenes": 150,
+        "samples": 6019,
+        "logs": 18
+      }
+    },
+    "overlaps": {
+      "scenes": 0,
+      "samples": 0,
+      "logs": 0
+    },
+    "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+  },
+  "job_accounting": [
+    {
+      "phase": "audit",
+      "segment": "1",
+      "job": "1254496",
+      "afterok": "",
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "start": "2026-11-30T16:08:00",
+      "end": "2026-11-30T16:09:25",
+      "node": "eowyn"
+    },
+    {
+      "phase": "pilot",
+      "segment": "1",
+      "job": "1254497",
+      "afterok": "1254496",
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "start": "2026-11-30T16:09:30",
+      "end": "2026-11-30T16:15:13",
+      "node": "eowyn"
+    },
+    {
+      "phase": "gt-only",
+      "segment": "1",
+      "job": "1254498",
+      "afterok": "1254497",
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "start": "2026-11-30T16:15:30",
+      "end": "2026-12-02T15:00:37",
+      "node": "eowyn"
+    },
+    {
+      "phase": "dino-pretrain",
+      "segment": "1",
+      "job": "1254499",
+      "afterok": "1254497",
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "start": "2026-11-30T16:15:30",
+      "end": "2026-12-02T15:00:38",
+      "node": "eowyn"
+    },
+    {
+      "phase": "gt-only",
+      "segment": "2",
+      "job": "1254752",
+      "afterok": "1254498",
+      "state": "RUNNING",
+      "exit_code": "0:0",
+      "start": "2026-12-02T15:00:42",
+      "end": "Unknown",
+      "node": "eowyn"
+    },
+    {
+      "phase": "dino-pretrain",
+      "segment": "2",
+      "job": "1254753",
+      "afterok": "1254499",
+      "state": "RUNNING",
+      "exit_code": "0:0",
+      "start": "2026-12-02T15:00:42",
+      "end": "Unknown",
+      "node": "eowyn"
+    }
+  ],
+  "pilot": {
+    "job_id": "1254497",
+    "updates_per_arm": 3,
+    "result": {
+      "gt-only": {
+        "initial_state_sha256": "9d8400aef9d54f9e28e2770f0f282062c12d2a663b43647bdbb03bb338a0c255",
+        "training_seconds": 48.543512208387256,
+        "samples": 120
+      },
+      "dino-pretrain": {
+        "initial_state_sha256": "9d8400aef9d54f9e28e2770f0f282062c12d2a663b43647bdbb03bb338a0c255",
+        "training_seconds": 4.644589113071561,
+        "samples": 6
+      }
+    }
+  },
+  "stages": {
+    "gt-only": {
+      "state": "running",
+      "current_job": "1254752",
+      "progress": {
+        "update": 22875,
+        "samples_seen": 915000,
+        "epoch": 32.52755065766086,
+        "learning_rate": 4.663632803522758e-05,
+        "samples_per_second": 3.227673269343816,
+        "gradient_norm": 16.86665153503418,
+        "loss": -0.6885602176189423,
+        "state": "training"
+      },
+      "validation": [
+        {
+          "epoch": "1",
+          "vehicle_iou": 0.2943482984155842,
+          "precision": 0.4208589998688016,
+          "recall": 0.4947450522479521,
+          "f1": 0.4548208527424912,
+          "tp": 1854112,
+          "fp": 2551430,
+          "fn": 1893499,
+          "tn": 233171330,
+          "samples": 6019,
+          "update": 704,
+          "samples_seen": 28160
+        },
+        {
+          "epoch": "2",
+          "vehicle_iou": 0.3929422358966662,
+          "precision": 0.5385263022060666,
+          "recall": 0.5924227461174599,
+          "f1": 0.5641902812196962,
+          "tp": 2220170,
+          "fp": 1902507,
+          "fn": 1527441,
+          "tn": 233820253,
+          "samples": 6019,
+          "update": 1407,
+          "samples_seen": 56280
+        },
+        {
+          "epoch": "3",
+          "vehicle_iou": 0.41848512532787335,
+          "precision": 0.6668043100769772,
+          "recall": 0.5291338935657943,
+          "f1": 0.5900451373871732,
+          "tp": 1982988,
+          "fp": 990880,
+          "fn": 1764623,
+          "tn": 234731880,
+          "samples": 6019,
+          "update": 2110,
+          "samples_seen": 84400
+        },
+        {
+          "epoch": "4",
+          "vehicle_iou": 0.4466486327460847,
+          "precision": 0.6112486133939802,
+          "recall": 0.6238689127553527,
+          "f1": 0.617494286637162,
+          "tp": 2338018,
+          "fp": 1486969,
+          "fn": 1409593,
+          "tn": 234235791,
+          "samples": 6019,
+          "update": 2813,
+          "samples_seen": 112520
+        },
+        {
+          "epoch": "5",
+          "vehicle_iou": 0.47480607407903597,
+          "precision": 0.6606720734702403,
+          "recall": 0.6279384386479814,
+          "f1": 0.6438895017102985,
+          "tp": 2353269,
+          "fp": 1208663,
+          "fn": 1394342,
+          "tn": 234514097,
+          "samples": 6019,
+          "update": 3517,
+          "samples_seen": 140680
+        },
+        {
+          "epoch": "6",
+          "vehicle_iou": 0.48246031150634494,
+          "precision": 0.6335048528436356,
+          "recall": 0.6692591627039199,
+          "f1": 0.6508913699228973,
+          "tp": 2508123,
+          "fp": 1450999,
+          "fn": 1239488,
+          "tn": 234271761,
+          "samples": 6019,
+          "update": 4220,
+          "samples_seen": 168800
+        },
+        {
+          "epoch": "7",
+          "vehicle_iou": 0.49134237978213396,
+          "precision": 0.658875786847291,
+          "recall": 0.658976878870299,
+          "f1": 0.6589263289814279,
+          "tp": 2469589,
+          "fp": 1278597,
+          "fn": 1278022,
+          "tn": 234444163,
+          "samples": 6019,
+          "update": 4923,
+          "samples_seen": 196920
+        },
+        {
+          "epoch": "8",
+          "vehicle_iou": 0.5035187330095052,
+          "precision": 0.6866015869657512,
+          "recall": 0.6537764992151,
+          "f1": 0.6697871093386929,
+          "tp": 2450100,
+          "fp": 1118345,
+          "fn": 1297511,
+          "tn": 234604415,
+          "samples": 6019,
+          "update": 5626,
+          "samples_seen": 225040
+        },
+        {
+          "epoch": "9",
+          "vehicle_iou": 0.4986595109645335,
+          "precision": 0.6684956588585808,
+          "recall": 0.6624796436983454,
+          "f1": 0.6654740550688495,
+          "tp": 2482716,
+          "fp": 1231169,
+          "fn": 1264895,
+          "tn": 234491591,
+          "samples": 6019,
+          "update": 6330,
+          "samples_seen": 253200
+        },
+        {
+          "epoch": "10",
+          "vehicle_iou": 0.49804250752529944,
+          "precision": 0.676372250344548,
+          "recall": 0.65385761755956,
+          "f1": 0.664924399706179,
+          "tp": 2450404,
+          "fp": 1172459,
+          "fn": 1297207,
+          "tn": 234550301,
+          "samples": 6019,
+          "update": 7033,
+          "samples_seen": 281320
+        },
+        {
+          "epoch": "11",
+          "vehicle_iou": 0.49278039079806557,
+          "precision": 0.6624094992664317,
+          "recall": 0.6580413495424151,
+          "f1": 0.6602181993221613,
+          "tp": 2466083,
+          "fp": 1256815,
+          "fn": 1281528,
+          "tn": 234465945,
+          "samples": 6019,
+          "update": 7736,
+          "samples_seen": 309440
+        },
+        {
+          "epoch": "12",
+          "vehicle_iou": 0.49993865919269054,
+          "precision": 0.6710664790432503,
+          "recall": 0.6622165427521693,
+          "f1": 0.6666121392747776,
+          "tp": 2481730,
+          "fp": 1216458,
+          "fn": 1265881,
+          "tn": 234506302,
+          "samples": 6019,
+          "update": 8439,
+          "samples_seen": 337560
+        },
+        {
+          "epoch": "13",
+          "vehicle_iou": 0.5072276292962662,
+          "precision": 0.6650702285168573,
+          "recall": 0.6812449317712004,
+          "f1": 0.6730604182635558,
+          "tp": 2553041,
+          "fp": 1285713,
+          "fn": 1194570,
+          "tn": 234437047,
+          "samples": 6019,
+          "update": 9143,
+          "samples_seen": 365720
+        },
+        {
+          "epoch": "14",
+          "vehicle_iou": 0.4861421961332791,
+          "precision": 0.6173501675123767,
+          "recall": 0.6958046072551287,
+          "f1": 0.6542337569017941,
+          "tp": 2607605,
+          "fp": 1616262,
+          "fn": 1140006,
+          "tn": 234106498,
+          "samples": 6019,
+          "update": 9846,
+          "samples_seen": 393840
+        },
+        {
+          "epoch": "15",
+          "vehicle_iou": 0.4849379339312675,
+          "precision": 0.6270946630675078,
+          "recall": 0.6814477276323503,
+          "f1": 0.6531423608358213,
+          "tp": 2553801,
+          "fp": 1518632,
+          "fn": 1193810,
+          "tn": 234204128,
+          "samples": 6019,
+          "update": 10549,
+          "samples_seen": 421960
+        },
+        {
+          "epoch": "16",
+          "vehicle_iou": 0.5161359591693023,
+          "precision": 0.6730658420656048,
+          "recall": 0.6888308311615053,
+          "f1": 0.6808570907481089,
+          "tp": 2581470,
+          "fp": 1253920,
+          "fn": 1166141,
+          "tn": 234468840,
+          "samples": 6019,
+          "update": 11252,
+          "samples_seen": 450080
+        },
+        {
+          "epoch": "17",
+          "vehicle_iou": 0.5130721531088533,
+          "precision": 0.699601105590848,
+          "recall": 0.6580429505623716,
+          "f1": 0.6781859702521957,
+          "tp": 2466089,
+          "fp": 1058904,
+          "fn": 1281522,
+          "tn": 234663856,
+          "samples": 6019,
+          "update": 11956,
+          "samples_seen": 478240
+        },
+        {
+          "epoch": "18",
+          "vehicle_iou": 0.5083993946994912,
+          "precision": 0.6780210337977426,
+          "recall": 0.6702066996814771,
+          "f1": 0.6740912207814515,
+          "tp": 2511674,
+          "fp": 1192745,
+          "fn": 1235937,
+          "tn": 234530015,
+          "samples": 6019,
+          "update": 12659,
+          "samples_seen": 506360
+        },
+        {
+          "epoch": "19",
+          "vehicle_iou": 0.5066324440616845,
+          "precision": 0.6744879541919787,
+          "recall": 0.6705957475308937,
+          "f1": 0.6725362195119993,
+          "tp": 2513132,
+          "fp": 1212853,
+          "fn": 1234479,
+          "tn": 234509907,
+          "samples": 6019,
+          "update": 13362,
+          "samples_seen": 534480
+        },
+        {
+          "epoch": "20",
+          "vehicle_iou": 0.5148838925782314,
+          "precision": 0.6600980490989624,
+          "recall": 0.7006436900734895,
+          "f1": 0.6797668060248939,
+          "tp": 2625740,
+          "fp": 1352063,
+          "fn": 1121871,
+          "tn": 234370697,
+          "samples": 6019,
+          "update": 14065,
+          "samples_seen": 562600
+        },
+        {
+          "epoch": "21",
+          "vehicle_iou": 0.5042440467490761,
+          "precision": 0.6616867959577521,
+          "recall": 0.6794042924946052,
+          "f1": 0.6704285090425747,
+          "tp": 2546143,
+          "fp": 1301815,
+          "fn": 1201468,
+          "tn": 234420945,
+          "samples": 6019,
+          "update": 14769,
+          "samples_seen": 590760
+        },
+        {
+          "epoch": "22",
+          "vehicle_iou": 0.5106114639312889,
+          "precision": 0.6861227275949948,
+          "recall": 0.6662353696795105,
+          "f1": 0.6760328199846289,
+          "tp": 2496791,
+          "fp": 1142195,
+          "fn": 1250820,
+          "tn": 234580565,
+          "samples": 6019,
+          "update": 15472,
+          "samples_seen": 618880
+        },
+        {
+          "epoch": "23",
+          "vehicle_iou": 0.5103974185973961,
+          "precision": 0.6881140055553789,
+          "recall": 0.6640062162268175,
+          "f1": 0.6758451945334595,
+          "tp": 2488437,
+          "fp": 1127878,
+          "fn": 1259174,
+          "tn": 234594882,
+          "samples": 6019,
+          "update": 16175,
+          "samples_seen": 647000
+        },
+        {
+          "epoch": "24",
+          "vehicle_iou": 0.5148991155256016,
+          "precision": 0.7080089207968605,
+          "recall": 0.6537159272934144,
+          "f1": 0.6797800728096073,
+          "tp": 2449873,
+          "fp": 1010356,
+          "fn": 1297738,
+          "tn": 234712404,
+          "samples": 6019,
+          "update": 16878,
+          "samples_seen": 675120
+        },
+        {
+          "epoch": "25",
+          "vehicle_iou": 0.5086738096802066,
+          "precision": 0.7068128947854965,
+          "recall": 0.64470592065185,
+          "f1": 0.6743323923519692,
+          "tp": 2416107,
+          "fp": 1002205,
+          "fn": 1331504,
+          "tn": 234720555,
+          "samples": 6019,
+          "update": 17582,
+          "samples_seen": 703280
+        },
+        {
+          "epoch": "26",
+          "vehicle_iou": 0.5115158837632776,
+          "precision": 0.6729390917358982,
+          "recall": 0.6807560870111653,
+          "f1": 0.6768250195158219,
+          "tp": 2551209,
+          "fp": 1239935,
+          "fn": 1196402,
+          "tn": 234482825,
+          "samples": 6019,
+          "update": 18285,
+          "samples_seen": 731400
+        },
+        {
+          "epoch": "27",
+          "vehicle_iou": 0.5168142743654291,
+          "precision": 0.6841706763323615,
+          "recall": 0.6787449391092085,
+          "f1": 0.6814470078502424,
+          "tp": 2543672,
+          "fp": 1174219,
+          "fn": 1203939,
+          "tn": 234548541,
+          "samples": 6019,
+          "update": 18988,
+          "samples_seen": 759520
+        },
+        {
+          "epoch": "28",
+          "vehicle_iou": 0.512013735403762,
+          "precision": 0.6926504527439836,
+          "recall": 0.6625399487833716,
+          "f1": 0.6772606933587624,
+          "tp": 2482942,
+          "fp": 1101755,
+          "fn": 1264669,
+          "tn": 234621005,
+          "samples": 6019,
+          "update": 19691,
+          "samples_seen": 787640
+        },
+        {
+          "epoch": "29",
+          "vehicle_iou": 0.5106074638336456,
+          "precision": 0.6776858817150729,
+          "recall": 0.6743808255445936,
+          "f1": 0.676029314111579,
+          "tp": 2527317,
+          "fp": 1202017,
+          "fn": 1220294,
+          "tn": 234520743,
+          "samples": 6019,
+          "update": 20395,
+          "samples_seen": 815800
+        },
+        {
+          "epoch": "30",
+          "vehicle_iou": 0.5165334013603943,
+          "precision": 0.6747352852636677,
+          "recall": 0.6877955049230029,
+          "f1": 0.6812028022555152,
+          "tp": 2577590,
+          "fp": 1242560,
+          "fn": 1170021,
+          "tn": 234480200,
+          "samples": 6019,
+          "update": 21098,
+          "samples_seen": 843920
+        },
+        {
+          "epoch": "31",
+          "vehicle_iou": 0.516629143776879,
+          "precision": 0.6946721646762773,
+          "recall": 0.6684060859037931,
+          "f1": 0.6812860558518762,
+          "tp": 2504926,
+          "fp": 1100985,
+          "fn": 1242685,
+          "tn": 234621775,
+          "samples": 6019,
+          "update": 21801,
+          "samples_seen": 872040
+        },
+        {
+          "epoch": "32",
+          "vehicle_iou": 0.5157970275300986,
+          "precision": 0.6724044127853995,
+          "recall": 0.6889202214424069,
+          "f1": 0.6805621308950042,
+          "tp": 2581805,
+          "fp": 1257856,
+          "fn": 1165806,
+          "tn": 234464904,
+          "samples": 6019,
+          "update": 22504,
+          "samples_seen": 900160
+        }
+      ],
+      "best_validation": {
+        "epoch": "27",
+        "vehicle_iou": 0.5168142743654291,
+        "precision": 0.6841706763323615,
+        "recall": 0.6787449391092085,
+        "f1": 0.6814470078502424,
+        "tp": 2543672,
+        "fp": 1174219,
+        "fn": 1203939,
+        "tn": 234548541,
+        "samples": 6019,
+        "update": 18988,
+        "samples_seen": 759520
+      }
+    },
+    "dino-pretrain": {
+      "state": "running",
+      "current_job": "1254753",
+      "progress": {
+        "update": 421950,
+        "validation_samples_seen": 2800,
+        "state": "validating"
+      },
+      "validation": [
+        {
+          "epoch": "1",
+          "losses": {
+            "loss": 0.20159362363476635,
+            "image": 0.24499988613344148,
+            "bev": 0.1907420529566011
+          },
+          "samples": 6019,
+          "update": 14065,
+          "samples_seen": 28130
+        },
+        {
+          "epoch": "2",
+          "losses": {
+            "loss": 0.1848195864784795,
+            "image": 0.22177306244164968,
+            "bev": 0.17558121292035353
+          },
+          "samples": 6019,
+          "update": 28130,
+          "samples_seen": 56260
+        },
+        {
+          "epoch": "3",
+          "losses": {
+            "loss": 0.1813930333809394,
+            "image": 0.21616902889494763,
+            "bev": 0.17269903003629766
+          },
+          "samples": 6019,
+          "update": 42195,
+          "samples_seen": 84390
+        },
+        {
+          "epoch": "4",
+          "losses": {
+            "loss": 0.17363257716686986,
+            "image": 0.207465680087399,
+            "bev": 0.16517429713801624
+          },
+          "samples": 6019,
+          "update": 56260,
+          "samples_seen": 112520
+        },
+        {
+          "epoch": "5",
+          "losses": {
+            "loss": 0.1727641150380096,
+            "image": 0.2060260003756637,
+            "bev": 0.16444863960664324
+          },
+          "samples": 6019,
+          "update": 70325,
+          "samples_seen": 140650
+        },
+        {
+          "epoch": "6",
+          "losses": {
+            "loss": 0.16974166189887474,
+            "image": 0.20411762898695948,
+            "bev": 0.16114766620227045
+          },
+          "samples": 6019,
+          "update": 84390,
+          "samples_seen": 168780
+        },
+        {
+          "epoch": "7",
+          "losses": {
+            "loss": 0.1719138456103433,
+            "image": 0.2041907649258875,
+            "bev": 0.16384461161147165
+          },
+          "samples": 6019,
+          "update": 98455,
+          "samples_seen": 196910
+        },
+        {
+          "epoch": "8",
+          "losses": {
+            "loss": 0.16966158563333367,
+            "image": 0.1996789994004518,
+            "bev": 0.16215722832391183
+          },
+          "samples": 6019,
+          "update": 112520,
+          "samples_seen": 225040
+        },
+        {
+          "epoch": "9",
+          "losses": {
+            "loss": 0.16751286478672617,
+            "image": 0.19741463826569752,
+            "bev": 0.16003741768209973
+          },
+          "samples": 6019,
+          "update": 126585,
+          "samples_seen": 253170
+        },
+        {
+          "epoch": "10",
+          "losses": {
+            "loss": 0.1670639489683465,
+            "image": 0.19573344892096056,
+            "bev": 0.15989657018465506
+          },
+          "samples": 6019,
+          "update": 140650,
+          "samples_seen": 281300
+        },
+        {
+          "epoch": "11",
+          "losses": {
+            "loss": 0.17004334754421183,
+            "image": 0.196316623741219,
+            "bev": 0.16347502457439989
+          },
+          "samples": 6019,
+          "update": 154715,
+          "samples_seen": 309430
+        },
+        {
+          "epoch": "12",
+          "losses": {
+            "loss": 0.16937563450510945,
+            "image": 0.19486909692797239,
+            "bev": 0.16300226506610155
+          },
+          "samples": 6019,
+          "update": 168780,
+          "samples_seen": 337560
+        },
+        {
+          "epoch": "13",
+          "losses": {
+            "loss": 0.16941522682727148,
+            "image": 0.19490519030820216,
+            "bev": 0.16304273208939649
+          },
+          "samples": 6019,
+          "update": 182845,
+          "samples_seen": 365690
+        },
+        {
+          "epoch": "14",
+          "losses": {
+            "loss": 0.17311502305732296,
+            "image": 0.19565946487596927,
+            "bev": 0.167478908414727
+          },
+          "samples": 6019,
+          "update": 196910,
+          "samples_seen": 393820
+        },
+        {
+          "epoch": "15",
+          "losses": {
+            "loss": 0.1698251870318611,
+            "image": 0.1923527037741873,
+            "bev": 0.1641933038548529
+          },
+          "samples": 6019,
+          "update": 210975,
+          "samples_seen": 421950
+        },
+        {
+          "epoch": "16",
+          "losses": {
+            "loss": 0.17064406829238593,
+            "image": 0.19337233627708,
+            "bev": 0.1649619971837865
+          },
+          "samples": 6019,
+          "update": 225040,
+          "samples_seen": 450080
+        },
+        {
+          "epoch": "17",
+          "losses": {
+            "loss": 0.17882220323402873,
+            "image": 0.19470623117989333,
+            "bev": 0.17485119159172335
+          },
+          "samples": 6019,
+          "update": 239105,
+          "samples_seen": 478210
+        },
+        {
+          "epoch": "18",
+          "losses": {
+            "loss": 0.17677533054301303,
+            "image": 0.1926760850608854,
+            "bev": 0.1728001378054515
+          },
+          "samples": 6019,
+          "update": 253170,
+          "samples_seen": 506340
+        },
+        {
+          "epoch": "19",
+          "losses": {
+            "loss": 0.19124962728762077,
+            "image": 0.19152860115197912,
+            "bev": 0.1911798790530482
+          },
+          "samples": 6019,
+          "update": 267235,
+          "samples_seen": 534470
+        },
+        {
+          "epoch": "20",
+          "losses": {
+            "loss": 0.18273054029279462,
+            "image": 0.1929971713608019,
+            "bev": 0.18016387770655823
+          },
+          "samples": 6019,
+          "update": 281300,
+          "samples_seen": 562600
+        },
+        {
+          "epoch": "21",
+          "losses": {
+            "loss": 0.18545991549347898,
+            "image": 0.19133293055323475,
+            "bev": 0.18399165681646718
+          },
+          "samples": 6019,
+          "update": 295365,
+          "samples_seen": 590730
+        },
+        {
+          "epoch": "22",
+          "losses": {
+            "loss": 0.18181484125518665,
+            "image": 0.1907475916704361,
+            "bev": 0.17958164883028296
+          },
+          "samples": 6019,
+          "update": 309430,
+          "samples_seen": 618860
+        },
+        {
+          "epoch": "23",
+          "losses": {
+            "loss": 0.18651413954800597,
+            "image": 0.19077685966278196,
+            "bev": 0.18544845486904304
+          },
+          "samples": 6019,
+          "update": 323495,
+          "samples_seen": 646990
+        },
+        {
+          "epoch": "24",
+          "losses": {
+            "loss": 0.18918040047691678,
+            "image": 0.18943869186251797,
+            "bev": 0.1891158226964719
+          },
+          "samples": 6019,
+          "update": 337560,
+          "samples_seen": 675120
+        },
+        {
+          "epoch": "25",
+          "losses": {
+            "loss": 0.18911869846832755,
+            "image": 0.18916975834932534,
+            "bev": 0.1891059288280037
+          },
+          "samples": 6019,
+          "update": 351625,
+          "samples_seen": 703250
+        },
+        {
+          "epoch": "26",
+          "losses": {
+            "loss": 0.1888431242349477,
+            "image": 0.18928036520272756,
+            "bev": 0.18873380912332605
+          },
+          "samples": 6019,
+          "update": 365690,
+          "samples_seen": 731380
+        },
+        {
+          "epoch": "27",
+          "losses": {
+            "loss": 0.19982450019706224,
+            "image": 0.19315506636224963,
+            "bev": 0.2014918536143379
+          },
+          "samples": 6019,
+          "update": 379755,
+          "samples_seen": 759510
+        },
+        {
+          "epoch": "28",
+          "losses": {
+            "loss": 0.196382922817453,
+            "image": 0.18854976146002114,
+            "bev": 0.198341208012333
+          },
+          "samples": 6019,
+          "update": 393820,
+          "samples_seen": 787640
+        },
+        {
+          "epoch": "29",
+          "losses": {
+            "loss": 0.20304211475911937,
+            "image": 0.18949792505766314,
+            "bev": 0.20642815689858182
+          },
+          "samples": 6019,
+          "update": 407885,
+          "samples_seen": 815770
+        }
+      ],
+      "best_validation": {
+        "epoch": "10",
+        "losses": {
+          "loss": 0.1670639489683465,
+          "image": 0.19573344892096056,
+          "bev": 0.15989657018465506
+        },
+        "samples": 6019,
+        "update": 140650,
+        "samples_seen": 281300
+      }
+    },
+    "dino-gt": {
+      "state": "not_started",
+      "current_job": null,
+      "progress": null,
+      "validation": [],
+      "best_validation": null
+    }
+  },
+  "scope": "Interim official nuScenes validation snapshot. Vehicle metrics are fractions.",
+  "sources": {
+    "job_ledger": "jobs.tsv",
+    "validation_rows": "VALIDATION lines in individual Slurm logs",
+    "admission": [
+      "audit.json",
+      "pilot.json"
+    ]
+  },
+  "fixed_budget": {
+    "supervised_optimizer_updates_per_arm": 25000,
+    "supervised_effective_batch": 40,
+    "dino_epochs": 50,
+    "dino_samples_per_epoch": 28130,
+    "gpus_per_arm": 2
+  },
+  "official_simple_bev_reference": {
+    "camera_radar_vehicle_iou": 0.55812030017506,
+    "camera_only_vehicle_iou": 0.4755796563959666,
+    "validation_samples": 6016,
+    "scope": "Reference checkpoint reproduction. Different architecture, training and validation coverage."
+  }
+}
