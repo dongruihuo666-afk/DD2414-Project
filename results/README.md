@@ -6,6 +6,16 @@ checkpoints belong in ignored output storage. Original detailed evidence remains
 recoverable from this branch's pre-cleanup tag. Records are dated snapshots,
 not current training-status queries or newly measured results.
 
+The [adaptive GT continuation record](depth_finetune_extension_20261127.json)
+covers epochs 6–10, final and best scores, Slurm jobs and checkpoint hashes.
+Both arms plateaued at epoch 10. Their best Vehicle IoU occurred before the
+continuation.
+
+The older official-RGB full-data study completed all 11 stages. The
+[`benchmarks.json`](benchmarks.json) file here preserves a mid-run snapshot.
+See the [completed workstation results](https://github.com/dongruihuo666-afk/DD2414-Project/blob/a69ee78da80090991bb9a04726e866146974a556/results/benchmarks.json)
+for both velocity arms and all downstream results.
+
 The [16 November cluster-depth report](../docs/CLUSTER_DEPTH_RESULTS_20261116.md)
 records the completed 50-epoch random-student comparison and six downstream
 evaluations, verified against the live durable backup. Generated evidence and

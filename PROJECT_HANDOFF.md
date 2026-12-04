@@ -6,6 +6,25 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Completed adaptive GT fine-tuning — 2026-12-04
+
+- Published the [epoch 6–10 result record](results/depth_finetune_extension_20261127.json)
+  and linked it from the results index and depth report. Both arms completed
+  epoch 10 on 27 November and met the validation IoU plateau criterion.
+  DINO-only finished at 48.41% Vehicle IoU and DINO plus metric depth at 39.46%.
+  Their best validation scores remain 50.89% at epoch 5 and 47.29% at epoch 4,
+  respectively. The continuation used each arm's supervised epoch-5 state and
+  the original endpoint learning rate of 2e-5.
+- The workstation bundle `.cache/finetune_extension_20261124_rpl` contains
+  the per-epoch summaries, per-frame counts, mask panels and four verified
+  checkpoints. Run `sha256sum -c SHA256SUMS` from that bundle to reproduce the
+  integrity checks. Both arms' ten exported validation rows matched the
+  archived summaries. All 60,190 new frame records matched the manifest and
+  reproduced the corresponding aggregate counts and metrics.
+- The final and best scores use the same official validation split. For a
+  comparison that selects by validation IoU, use the earlier best checkpoints.
+  The follow-up ImageNet comparison belongs to its own experiment branch.
+
 ## Adaptive GT fine-tuning continuation — 2026-11-24
 
 - Added the supervised continuation option to the multi-sweep trainer, its
@@ -22,7 +41,7 @@ recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
   Gloo/IPC enabled, including four continuation regressions. Source, shell
   syntax, and documentation checks passed. Production is gated on the
   allocated dataset/checkpoint audit and the three-update CUDA/resume pilot
-  for each arm. The new run must finish before reporting convergence or IoU.
+  for each arm. The completed outcomes are recorded above.
 - The old eowyn dataset copy was removed and no shared nuScenes copy was
   available. The 2026-11-24 submission stages the same workstation dataset
   to isengard using a CPU-only transfer; both training arms use one RTX 3080

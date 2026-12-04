@@ -1,0 +1,250 @@
+{
+  "completed_on": "2026-11-27",
+  "source_commit": "354d43af7b8b4e15622129a35387df808fb8222e",
+  "scope": "Official nuScenes validation following five additional GT fine-tuning epochs. Vehicle metrics are fractions.",
+  "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d",
+  "validation_samples": 6019,
+  "validation_scenes": 150,
+  "parent_epochs": 5,
+  "learning_rate": 2e-05,
+  "early_stopping": {
+    "minimum_epochs": 10,
+    "patience": 4,
+    "min_delta": 0.002,
+    "epoch_limit": 20
+  },
+  "arms": {
+    "dino-only": {
+      "jobs": [
+        "1253661",
+        "1253662",
+        "1253663"
+      ],
+      "stop": {
+        "validated_epoch": 10,
+        "best_epoch": 5,
+        "best_vehicle_iou": 0.5089030386178465,
+        "significant_reference_iou": 0.5089030386178465,
+        "epochs_without_significant_improvement": 5,
+        "stop_reason": "validation_iou_plateau"
+      },
+      "best_validation": {
+        "vehicle_iou": 0.5089030386178465,
+        "precision": 0.6894053810992046,
+        "recall": 0.6602902489079042,
+        "f1": 0.6745337846015621,
+        "tp": 2474511,
+        "fp": 1114830,
+        "fn": 1273100,
+        "tn": 234607930,
+        "samples": 6019,
+        "mean_per_frame_iou_auxiliary": 0.5005735648197553,
+        "predicted_positive_fraction": 0.014988664297012342,
+        "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+        "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+      },
+      "validation": [
+        {
+          "epoch": 6,
+          "vehicle_iou": 0.5031690890163171,
+          "precision": 0.686108545917617,
+          "recall": 0.6536340084389762,
+          "f1": 0.6694776957469155,
+          "tp": 2449566,
+          "fp": 1120665,
+          "fn": 1298045,
+          "tn": 234602095,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.4970788353094772,
+          "predicted_positive_fraction": 0.014908863192933376,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 7,
+          "vehicle_iou": 0.4930066460662296,
+          "precision": 0.6673678623865483,
+          "recall": 0.6536177314027524,
+          "f1": 0.6604212343799036,
+          "tp": 2449505,
+          "fp": 1220892,
+          "fn": 1298106,
+          "tn": 234501868,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.4822006612949213,
+          "predicted_positive_fraction": 0.015327144584412908,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 8,
+          "vehicle_iou": 0.4949140262963352,
+          "precision": 0.6629407127692385,
+          "recall": 0.6613221062698343,
+          "f1": 0.6621304203325856,
+          "tp": 2478378,
+          "fp": 1260083,
+          "fn": 1269233,
+          "tn": 234462677,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.4799725426338928,
+          "predicted_positive_fraction": 0.015611371813509238,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 9,
+          "vehicle_iou": 0.48949531940846464,
+          "precision": 0.6596381939746657,
+          "recall": 0.6549054851210544,
+          "f1": 0.6572633200389806,
+          "tp": 2454331,
+          "fp": 1266392,
+          "fn": 1293280,
+          "tn": 234456368,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.46902466723346226,
+          "predicted_positive_fraction": 0.015537300019466708,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 10,
+          "vehicle_iou": 0.4841298249185943,
+          "precision": 0.6368349169928637,
+          "recall": 0.668763913864059,
+          "f1": 0.6524089965581673,
+          "tp": 2506267,
+          "fp": 1429238,
+          "fn": 1241344,
+          "tn": 234293522,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.47018377717307197,
+          "predicted_positive_fraction": 0.016434204296614213,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        }
+      ],
+      "checkpoint_sha256": {
+        "best": "3a6cea4a382f3444f788bed261368fa41336cf824bbbce9e26dead9b27ad4687",
+        "final": "d8af796ec35baa3e115c4f841ce77812fb75709c1efbe0cd40b45f37303731e7"
+      }
+    },
+    "dino-metric-depth-bev": {
+      "jobs": [
+        "1253664",
+        "1253665",
+        "1253666"
+      ],
+      "stop": {
+        "validated_epoch": 10,
+        "best_epoch": 4,
+        "best_vehicle_iou": 0.4729312060653717,
+        "significant_reference_iou": 0.4729312060653717,
+        "epochs_without_significant_improvement": 5,
+        "stop_reason": "validation_iou_plateau"
+      },
+      "best_validation": {
+        "vehicle_iou": 0.4729312060653717,
+        "precision": 0.6462876643577995,
+        "recall": 0.6380913067017895,
+        "f1": 0.6421633327040558,
+        "tp": 2391318,
+        "fp": 1308765,
+        "fn": 1356293,
+        "tn": 234413995,
+        "samples": 6019,
+        "mean_per_frame_iou_auxiliary": 0.46970741946249084,
+        "predicted_positive_fraction": 0.015451109816003082,
+        "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+        "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+      },
+      "validation": [
+        {
+          "epoch": 6,
+          "vehicle_iou": 0.4296620936796088,
+          "precision": 0.6446742478570767,
+          "recall": 0.562987193708205,
+          "f1": 0.6010680363969939,
+          "tp": 2109857,
+          "fp": 1162892,
+          "fn": 1637754,
+          "tn": 234559868,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.4372952112246572,
+          "predicted_positive_fraction": 0.01366661347845826,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 7,
+          "vehicle_iou": 0.4270333885882872,
+          "precision": 0.6251003172378284,
+          "recall": 0.5740547778304632,
+          "f1": 0.5984910962885542,
+          "tp": 2151334,
+          "fp": 1290248,
+          "fn": 1596277,
+          "tn": 234432512,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.43604787373673815,
+          "predicted_positive_fraction": 0.01437164015585043,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 8,
+          "vehicle_iou": 0.41181158438572146,
+          "precision": 0.5674603514971652,
+          "recall": 0.600219446468697,
+          "f1": 0.5833803730473007,
+          "tp": 2249389,
+          "fp": 1714569,
+          "fn": 1498222,
+          "tn": 234008191,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.4295911316719896,
+          "predicted_positive_fraction": 0.016553020665759106,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 9,
+          "vehicle_iou": 0.4032620622269026,
+          "precision": 0.5441440238609258,
+          "recall": 0.6090029087864242,
+          "f1": 0.5747494685161616,
+          "tp": 2282306,
+          "fp": 1911999,
+          "fn": 1465305,
+          "tn": 233810761,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.42742513400973886,
+          "predicted_positive_fraction": 0.017514922545470143,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        },
+        {
+          "epoch": 10,
+          "vehicle_iou": 0.3945754825222377,
+          "precision": 0.569735210682454,
+          "recall": 0.5620604699900816,
+          "f1": 0.5658718190120567,
+          "tp": 2106384,
+          "fp": 1590744,
+          "fn": 1641227,
+          "tn": 234132016,
+          "samples": 6019,
+          "mean_per_frame_iou_auxiliary": 0.41280148187759996,
+          "predicted_positive_fraction": 0.015438770084838595,
+          "metric_definition": "global valid-cell intersection / union; sigmoid.round threshold",
+          "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+        }
+      ],
+      "checkpoint_sha256": {
+        "best": "d48c1a2c77ac02bb054c2633674452463250e36d89a53d9dcf3d47961f711a22",
+        "final": "dd8e3a59ce467336e0b1047d07830f1b02217d072524c6f9e332ae764477fc1d"
+      }
+    }
+  }
+}

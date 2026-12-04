@@ -105,6 +105,12 @@ The [RPL per-epoch export](../results/depth_study_epochs_20261123/README.md)
 provides the full supervised curves, epoch 4/5 scene results and matched masks,
 plus pretraining loss coverage by epoch.
 
+The [adaptive GT continuation](../results/depth_finetune_extension_20261127.json)
+resumed both supervised epoch-5 checkpoints at 2e-5. Both arms stopped after
+the 27 November epoch-10 validation. DINO-only scored 48.41%, and DINO plus
+metric depth scored 39.46%. The extra five epochs did not improve either
+arm's best Vehicle IoU.
+
 All values in this table are percentages. Each row covers the same 6,019
 validation frames. Vehicle IoU is binary foreground IoU, not multiclass mIoU.
 
