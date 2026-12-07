@@ -1,10 +1,21 @@
 # Project handoff
 
-Branch: `experiment/rpl-imagenet-gt-study`
+Branch: `experiment/rpl-radar-depth-ablation`
 
 This branch contains the ten-sweep depth and velocity studies, including the 50-epoch experiment that trains ResNet101 from scratch.
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
+
+## Radar, projection and calibrated teacher ablations — 7 December 2026
+
+The branch isolates three findings from the model audit. The six full-data arms share ImageNet-1K V1 camera initialization, a fixed seed, 10 radar sweeps with velocity, 448 × 800 RGB, and identical downstream training and validation budgets. The supervised radar comparison uses four extra channels in every arm. The channels carry zeros, matched RMS codes, or jointly permuted RMS tuples among the real retained points in the same frame. The projection comparison reuses the matched RMS arm and varies only the probability gate. The supervised official checkpoint provides a separate reference (55.81% Vehicle IoU on 6,016 frames).
+
+- `src/dd2414/models/radar_rms.py`, `multisweep.py`, `metric_bev.py`, the metric objective, runtime target builder and DINO sampling provide opt-in radar fields and FP32 sampling geometry. Official Simple-BEV source files and released weights retain their original compatibility.
+- The two teacher arms each run 50 full pretraining passes with five DDP ranks. One uses two DINO losses; the other adds a projected metric depth loss with train-fitted distances and confidence. Both then train end to end using nuScenes GT. The four direct-GT arms use two DDP ranks. All downstream arms take 25,000 optimizer updates at effective batch 40 and pool confusion counts over all 6,019 validation samples.
+- `scripts/calibrate_metric_teacher.py` projects nuScenes LiDAR into six camera images for one keyframe per official training scene. Reproduce with `python scripts/calibrate_metric_teacher.py --data DATA_ROOT --source DEPTH_ANYTHING_SOURCE --weights METRIC_VITS_WEIGHTS --output configs/train_lidar_depth_calibration.json`. The held-out check uses 140 training scenes and 430,080 sparse anchors. MAE was 7.32 m before and 5.03 m after calibration; the fit uses the other 560 training scenes. This metric describes teacher calibration, independently of student segmentation.
+- From the pinned RPL checkout, run `python cluster_rpl/radar_depth_study.py submit ~/projects/DD2414-Project/.cache/radar-depth-ablation-20261207/settings.json`. It submits CPU data audits on eowyn and isengard, then independent training jobs gated on the relevant audit. On each node the dataset lives under `/local_storage/users/hongen/datasets/nuscenes`; checkpoints stay under `/local_storage/users/hongen/dd2414_runs/radar-depth-ablation-20261207`. See `jobs.json` in the shared settings directory for Slurm IDs. Training resumes from checkpoints across time-limited segments. Early actual optimizer updates check equal parameter hashes across ranks and fresh-process resume.
+- `cluster_rpl/radar_depth_study.py` refreshes `analysis.md` and `analysis.json` alongside settings after a phase/segment or pilot completes. For a manual refresh run `python cluster_rpl/radar_depth_study.py report PATH_TO_SETTINGS`. It reports final and best Vehicle IoU, confusion counts, precision/recall/F1 and only computes matched contrasts after both full evaluations complete. A single seed and distinct official checkpoint coverage limit causal interpretation.
+- Local check: `python tools/testing/run_cpu.py` passed 210 CPU tests including the new intervention, projected geometry and paired-report regressions. Next verify allocated GPU trials and review automatically generated full-validation contrasts as the jobs finish.
 
 ## RPL training progress — 2026-12-04
 

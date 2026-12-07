@@ -103,12 +103,17 @@ def launch(config, phase, directory, *, limit=None):
         marker.touch()
 
     arguments = [str(Path(config['env_prefix'])/'bin/python'), '-m', 'torch.distributed.run',
-                 '--standalone', '--nnodes=1', '--nproc-per-node=2',
+                 '--standalone', '--nnodes=1', '--nproc-per-node='+str(config.get('gpus', 2)),
                  str(ROOT/'scripts/train_imagenet_gt_ddp.py'), phase,
                  '--data-root', config['data_root'], '--bevcar-source', config['bevcar_source'],
                  '--manifest', str(ROOT/'configs/radar_scaling_manifest_seed125.json'),
                  '--imagenet-weights', config['imagenet_weights'], '--imagenet-sha256', IMAGENET_SHA256,
                  '--run-dir', str(directory)]
+    if config.get('arm'):
+        arguments += ['--arm', config['arm']]
+        if config['arm'] == 'calibrated-depth':
+            arguments += ['--calibration-file', str(ROOT/'configs/train_lidar_depth_calibration.json'),
+                          '--depth-source', config['depth_source'], '--depth-weights', config['depth_weights']]
     if phase == 'dino-gt':
         arguments += ['--parent', str(directory.parent/'dino-pretrain/checkpoints/latest.pt')]
     if (directory/'checkpoints/latest.pt').exists():

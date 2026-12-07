@@ -5,6 +5,7 @@ No changes to Segnet or the official Simple-BEV execution/checkpoint path.
 The depth proxy only wraps this experiment's Vox_util instance.
 """
 
+import hashlib
 import math
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ from nuscenes.utils.geometry_utils import transform_matrix
 
 from dd2414.runtime.provenance import ROOT, digest_file
 from nets.bevcar_voxel_adapter import prepare_bevcar_voxels
+from dd2414.models.radar_rms import prepare_rms_voxels
 from nets.bevcar_radar_bridge import official_voxelnet
 from nets.radar_encoder import transform_radar_to_camera_bev
 from nets.segnet import Segnet
@@ -28,7 +30,14 @@ import utils.geom
 import utils.vox
 
 
-def prepare_bevcar_inputs(batch,device):
+def prepare_bevcar_inputs(batch,device,rms_mode=None):
+    if rms_mode is not None:
+        with torch.autocast(device_type=torch.device(device).type, enabled=False):
+            return _prepare_bevcar_inputs(batch, device, rms_mode)
+    return _prepare_bevcar_inputs(batch, device, None)
+
+
+def _prepare_bevcar_inputs(batch, device, rms_mode):
     """Legacy transforms; common 7,000-voxel safety bound for 5/10 sweeps.
 
     VoxelNet uses dynamic occupied counts. The old 3,500 guard was safe for
@@ -51,8 +60,14 @@ def prepare_bevcar_inputs(batch,device):
     radar_camera = transform_radar_to_camera_bev(radar_vehicle,cameras_from_ego[:,0])
     vox = utils.vox.Vox_util(Z,Y,X,scene_centroid=scene_centroid.to(device),
                              bounds=bounds,assert_cube=False)
-    features,coords,counts,_ = prepare_bevcar_voxels(radar_camera,vox,
-        max_voxels=7000,quality_filter=False)
+    seeds = None
+    if rms_mode == 'shuffled':
+        seeds = [int.from_bytes(hashlib.sha256(pose.contiguous().numpy().tobytes()).digest()[:8], 'big')
+                 for pose in as_batch(batch).ego_pose.detach().cpu()]
+    if rms_mode is None:
+        features,coords,counts,_ = prepare_bevcar_voxels(radar_camera,vox,max_voxels=7000,quality_filter=False)
+    else:
+        features,coords,counts,_ = prepare_rms_voxels(radar_camera,vox,rms_mode=rms_mode,shuffle_seeds=seeds)
     return images-.5,pixels,cameras,vox,(features,coords,counts)
 
 

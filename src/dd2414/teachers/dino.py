@@ -156,7 +156,7 @@ def make_radar_bev(batch, cameras_from_vehicle, vox_util, device):
 
 def radar_anchored_soft_targets(features, pixel_from_camera,
                                 cameras_from_vehicle, radar_xyz_vehicle,
-                                radar_camera0, vox_util):
+                                radar_camera0, vox_util, pixel_centers=False):
     """Sample DINO at measured radar depths, then splat local soft BEV regions."""
     _, channels, height, width = features.shape
     point_feature_sum = torch.zeros(
@@ -181,9 +181,13 @@ def radar_anchored_soft_targets(features, pixel_from_camera,
             & pixel_x.gt(-0.5) & pixel_x.lt(width - 0.5)
             & pixel_y.gt(-0.5) & pixel_y.lt(height - 0.5)
         )
-        normalized_y, normalized_x = utils.basic.normalize_grid2d(
-            pixel_y[None], pixel_x[None], height, width
-        )
+        if pixel_centers:
+            normalized_x = (2 * (pixel_x[None] + .5) / width) - 1
+            normalized_y = (2 * (pixel_y[None] + .5) / height) - 1
+        else:
+            normalized_y, normalized_x = utils.basic.normalize_grid2d(
+                pixel_y[None], pixel_x[None], height, width
+            )
         grid = torch.stack((normalized_x, normalized_y), dim=-1).view(1, 1, -1, 2)
         sampled = F.grid_sample(
             features[camera_index:camera_index + 1].float(), grid,

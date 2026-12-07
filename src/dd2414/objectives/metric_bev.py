@@ -25,7 +25,12 @@ def metric_pretraining_loss(batch, forward, teacher, depth_teacher, args, device
     with torch.no_grad():
         features = extract_teacher_features_batched(teacher, as_batch(batch).images[:, 0], device,
                                                     resolution=args.teacher_resolution)
-        bev, mask = build_targets_from_features_batched(recent_radar_target_batch(batch), features, device)
+        if getattr(args, 'arm', None):
+            with torch.autocast(device_type=torch.device(device).type, enabled=False):
+                bev, mask = build_targets_from_features_batched(recent_radar_target_batch(batch),
+                                                               features.float(), device, pixel_centers=True)
+        else:
+            bev, mask = build_targets_from_features_batched(recent_radar_target_batch(batch), features, device)
     # Teacher extraction uses inference tensors in existing utilities; clone
     # targets before autograd needs to save them for the student's backward.
     features, bev, mask = features.clone(), bev.clone(), mask.clone()
@@ -33,13 +38,16 @@ def metric_pretraining_loss(batch, forward, teacher, depth_teacher, args, device
     # The teacher is eval-only; this changes memory lifetime, not its targets.
     depth = (metric_teacher_depth(depth_teacher, as_batch(batch).images[:, 0], device,
              args.depth_teacher_resolution) if depth_teacher is not None else None)
-    outputs = forward(prepare_bevcar_inputs(batch, device))  # Full velocity; never zeroed.
+    inputs = (prepare_bevcar_inputs(batch, device, args.rms_mode) if getattr(args, 'arm', None)
+              else prepare_bevcar_inputs(batch, device))
+    outputs = forward(inputs)  # Full velocity; never zeroed.
     parts = dict(image=image_cosine_loss(outputs['image'], features),
                  bev=semantic_loss_batched(outputs['bev'], bev, mask))
     loss = args.image_weight * parts['image'] + args.bev_weight * parts['bev']
     if depth_teacher is not None:
         q = project_teacher_depth(depth, outputs['grid'], outputs['valid'],
-                                  outputs['feature_size'], args.metric_depth_sigma)
+                                  outputs['feature_size'], args.metric_depth_sigma,
+                                  **({'calibration': args.calibration} if getattr(args, 'arm', None) else {}))
         parts['metric_depth_bev'] = projected_depth_loss(outputs['log_probability_bev'], q)
         loss = loss + args.metric_depth_weight * parts['metric_depth_bev']
     return loss, parts, dict(bev_mask_cells=int((mask > 0).sum()))

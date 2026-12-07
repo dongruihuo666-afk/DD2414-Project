@@ -124,7 +124,7 @@ def build_targets_batched(batch, teacher, device):
         return build_targets_from_features_batched(batch, features, device)
 
 
-def build_targets_from_features_batched(batch, features, device):
+def build_targets_from_features_batched(batch, features, device, pixel_centers=False):
     """Project already-extracted camera features into radar-anchored targets."""
     images = as_batch(batch).images[:, 0]
     if features.shape[:2] != images.shape[:2]:
@@ -138,6 +138,10 @@ def build_targets_from_features_batched(batch, features, device):
             _, pixel_from_camera, _, cameras_from_vehicle = camera_geometry(
                 single, sample_features.shape[-2], sample_features.shape[-1], device,
             )
+            if pixel_centers:
+                # The center of token 0 is half a patch from the resized image edge.
+                pixel_from_camera[:, 0, 2] += .5*(sample_features.shape[-1]/images.shape[-1]-1)
+                pixel_from_camera[:, 1, 2] += .5*(sample_features.shape[-2]/images.shape[-2]-1)
             # make_radar_bev constructs the same Vox_util used by the historical path.
             from dd2414.config.geometry import Z, Y, X, bounds, scene_centroid
             import utils.vox
@@ -150,7 +154,7 @@ def build_targets_from_features_batched(batch, features, device):
             )
             target, confidence, _ = radar_anchored_soft_targets(
                 sample_features, pixel_from_camera, cameras_from_vehicle,
-                radar_vehicle, radar_camera0, vox_util,
+                radar_vehicle, radar_camera0, vox_util, **({'pixel_centers': True} if pixel_centers else {}),
             )
             targets.append(target.half())
             confidences.append(confidence.half())
