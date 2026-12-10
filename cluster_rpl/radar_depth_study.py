@@ -46,12 +46,23 @@ def setup(path):
     return cfg
 
 
+RESTART_ARMS = ('unweighted-rms', 'double-dino', 'calibrated-depth')
+ORIGINAL_COMMIT = '772e86329ca788e0da6faa4ffc0d32f4f51b8e89'
+
+
+def allocation(cfg, arm):
+    node, gpus = ARMS[arm]
+    if cfg.get('reference_evidence') and arm == 'unweighted-rms':
+        node = 'eowyn'
+    return node, gpus
+
+
 def submit(path, cfg, arm, phase, segment=1, parents=()):
     evidence = path.parent
     if phase == 'audit':
         node, gpus = arm, 0
     else:
-        node, gpus = ARMS[arm]
+        node, gpus = allocation(cfg, arm)
     key = f'{arm}-{phase}-{segment}'
     ledger = evidence/'jobs.json'
     with (evidence/'submit.lock').open('a') as lock:
@@ -87,6 +98,9 @@ def submit(path, cfg, arm, phase, segment=1, parents=()):
 def report(evidence):
     with (evidence/'report.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        settings_path = evidence/'settings.json'
+        settings = read(settings_path) if settings_path.is_file() else {}
+        reference = settings.get('reference_evidence')
         results, comparisons = {}, {}
         lines = ['# RPL radar, projection and depth study', '',
                  'Full official validation split, 6,019 samples. One seed. Scores below are percentages.', '',
@@ -94,11 +108,16 @@ def report(evidence):
                  '|---|---|---:|---:|---:|---:|---:|---:|']
         for arm in ARMS:
             phase = 'dino-gt' if arm in ('double-dino', 'calibrated-depth') else 'gt-only'
-            record = evidence/f'{arm}-{phase}.json'
+            source = Path(reference) if reference and arm not in RESTART_ARMS else evidence
+            record = source/f'{arm}-{phase}.json'
             if not record.exists():
                 lines.append(f'| {arm} | awaiting downstream result | | | | | | |')
                 continue
             data = read(record)
+            if reference:
+                expected = settings['commit'] if arm in RESTART_ARMS else ORIGINAL_COMMIT
+                if data['config']['source_code_commit'] != expected or data['config']['arm'] != arm:
+                    raise ValueError('Unexpected recovery arm provenance: '+arm)
             progress = data['progress']
             result = dict(status=data['status'], update=progress['update'], config=data['config'])
             if data['status']=='complete':
@@ -118,7 +137,12 @@ def report(evidence):
         for title, a, b in PAIRS:
             if all('final' in results.get(k,{}) for k in (a,b)):
                 ra, rb = results[a], results[b]
-                for field in ('initial_state_sha256','manifest_sha256','total_updates','distributed_training','source_code_commit'):
+                fields = ('initial_state_sha256','manifest_sha256','total_updates','distributed_training')
+                # Recovery enrollment verifies the exact startup-only trainer change and
+                # pins both source commits. Preserve the actual commit in every record.
+                if not reference:
+                    fields += ('source_code_commit',)
+                for field in fields:
                     if ra['config'][field] != rb['config'][field]:
                         raise ValueError('Unmatched contrast: '+field)
                 diff = {k:(ra['final'][k]-rb['final'][k])*(100 if k in METRICS[:4] else 1) for k in METRICS}
@@ -135,8 +159,35 @@ def report(evidence):
         tmp.replace(evidence/'analysis.md')
 
 
+def recover_interrupted_run(cfg, directory, phase, segment):
+    """Look at the committed cursor if Slurm ended a recovered job before summary publication."""
+    state = read_summary(directory)
+    latest = directory/'checkpoints/latest.pt'
+    if not latest.is_file():
+        if state is not None:
+            raise RuntimeError('A previously recorded run is missing its checkpoint')
+        config_path = directory/'config.json'
+        if config_path.is_file():
+            config = read(config_path)
+            if (set(directory.iterdir()) != {config_path} or config['source_code_commit'] != cfg['commit']
+                    or config['arm'] != cfg['arm'] or config['phase'] != phase):
+                raise RuntimeError('Unexpected incomplete run; keeping all artifacts')
+            # Keep the original file. This attempt never reached checkpoint zero.
+            config_path.rename(directory.parent/f'{phase}.incomplete-config-before-segment-{segment}.json')
+        return state
+    import torch
+    ck = torch.load(latest,map_location='cpu',weights_only=False,mmap=True)
+    config, progress = ck['run_config'], ck['progress']
+    if (config['source_code_commit'] != cfg['commit'] or config['arm'] != cfg['arm']
+            or config['phase'] != phase or ck['world_size'] != cfg['gpus']):
+        raise RuntimeError('Interrupted checkpoint identity mismatch')
+    if state is not None and state['progress']['update'] == progress['update']:
+        return state
+    return dict(status='partial',config=config,progress=progress)
+
+
 def run(path, cfg, arm, phase, segment):
-    node, gpus = (arm, 0) if phase=='audit' else ARMS[arm]
+    node, gpus = (arm, 0) if phase=='audit' else allocation(cfg, arm)
     commit = subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip()
     if not os.environ.get('SLURM_JOB_ID') or socket.gethostname().split('.')[0]!=node or cfg['commit']!=commit:
         raise RuntimeError('Mismatched node, allocation or source')
@@ -151,8 +202,23 @@ def run(path, cfg, arm, phase, segment):
     directory = Path(cfg['run_root'])/arm/phase
     with (evidence/f'{arm}-{phase}.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
-        prev = read_summary(directory)
+        prev = (recover_interrupted_run(cfg,directory,phase,segment)
+                if cfg.get('reference_evidence') and segment>1 else read_summary(directory))
         update = prev['progress']['update'] if prev else 0
+        # A forced interruption can land between a committed pilot and its report.
+        # Keep the exact recovered weights; require synchronization evidence at the
+        # committed milestone before advancing into formal training.
+        if cfg.get('reference_evidence') and update in (2,6):
+            pilot_path = evidence/f'{arm}-{phase}-pilot{update}.json'
+            if not pilot_path.exists():
+                p = prev['progress']
+                norm = p['latest']['gradient_norm']
+                if not p.get('pilot_parameter_sha256') or not math.isfinite(norm) or norm<=0:
+                    raise RuntimeError('Missing synchronization evidence at interrupted pilot')
+                write(pilot_path,dict(update=update,commit=commit,ranks=gpus,
+                    synchronized_parameters_sha256=p['pilot_parameter_sha256'],
+                    samples_per_second=p['samples_seen']/p['training_seconds']))
+
         # The same formal trajectory supplies two fresh processes and an exact resume.
         for limit in (2, 6, None):
             if limit and update>=limit:

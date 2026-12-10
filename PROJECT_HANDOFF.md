@@ -6,6 +6,16 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Distributed startup recovery — 10 December 2026
+
+Three jobs exited before update zero after slower ranks observed config.json created by rank zero (1255439, 1255442, 1255443). The training entry point now admits a fresh run on rank zero, exclusively publishes a complete config, and broadcasts success or failure to all ranks. Exact-checkpoint resume still validates the original config. The model, data, losses, seed, optimizer, budgets and number of ranks are unchanged.
+
+`cluster_rpl/recover_radar_depth.py enroll RECOVERY/settings.json --reference ORIGINAL/settings.json` verifies the three original failure records and the pinned training implementation, then submits a fresh CPU data audit and three independent jobs. ORIGINAL is the shared radar-depth-ablation-20261207 evidence directory. RECOVERY is its sibling radar-depth-recovery-20261210. Failed outputs stay in the original node-local directories. The two-rank unweighted projection uses the same class of GPU on eowyn, which also hosts the two five-rank arms. New checkpoints use fresh node-local directories on that node. Each job tests synchronized parameters after two updates and fresh-process resume to six before continuing with the same weights.
+
+Run `python cluster_rpl/recover_radar_depth.py watch RECOVERY/settings.json` for current Slurm state, recent log progress, idempotent continuation after scheduler interruption, and combined reports. The observer reads the old study and running original arms; recovery submissions are scoped to the three failed arms. Startup failures and arbitrary application errors remain visible; only recognized scheduler interruptions and missing completed-segment continuations are automatically retried. The recovery settings pin both training commits; the report checks arm provenance, initialization, manifest, distributed budget and update count before computing matched differences. `cluster_rpl/mirror_radar_depth.py` also transfers live.md. Both shared reports and the workstation mirror exclude weights and raw logs.
+
+Validation: `python tools/testing/run_cpu.py` passed the 2/5-rank staggered Gloo startup test, existing-run refusal, paired cross-version provenance checks and scheduler reconciliation tests. Next verify actual Slurm checkpoints and paired full-validation outputs. CPU synchronization and a submitted job alone cannot establish CUDA throughput or Vehicle IoU.
+
 ## Radar, projection and calibrated teacher ablations — 7 December 2026
 
 The branch isolates three findings from the model audit. The six full-data arms share ImageNet-1K V1 camera initialization, a fixed seed, 10 radar sweeps with velocity, 448 × 800 RGB, and identical downstream training and validation budgets. The supervised radar comparison uses four extra channels in every arm. The channels carry zeros, matched RMS codes, or jointly permuted RMS tuples among the real retained points in the same frame. The projection comparison reuses the matched RMS arm and varies only the probability gate. The supervised official checkpoint provides a separate reference (55.81% Vehicle IoU on 6,016 frames).

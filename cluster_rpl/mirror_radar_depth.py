@@ -11,7 +11,7 @@ def mirror(remote, output, shell):
     complete = output/'complete.json'
     if complete.exists():
         return
-    subprocess.run(['rsync', '-rtc', '--timeout=30', '--include=analysis.md', '--include=*.json',
+    subprocess.run(['rsync', '-rtc', '--timeout=30', '--include=analysis.md', '--include=live.md', '--include=*.json',
                     '--exclude=*', '-e', shell, remote.rstrip('/')+'/', str(output)+'/'], check=True)
     data = json.loads((output/'analysis.json').read_text())
     markdown = (output/'analysis.md').read_text()

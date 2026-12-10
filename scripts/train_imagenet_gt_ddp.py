@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import sys
+import tempfile
 import time
 
 from _bootstrap import enable_source_package
@@ -195,6 +196,28 @@ def validate(model, dataset, manifest, device, *, teacher, args, stop_requested,
     return dict(result, samples=VAL_SAMPLES, update=progress['update'], samples_seen=progress['samples_seen'])
 
 
+def publish_training_config(root, config, resume):
+    """Only rank zero admits a new run. All ranks receive the same decision."""
+    def publish():
+        target = root/'config.json'
+        if resume:
+            # The caller has already strictly restored the checkpoint/config.
+            atomic_json_write(config, target)
+            return
+        if (root/'checkpoints/latest.pt').exists():
+            raise FileExistsError('Run already exists; resume explicitly')
+        # Publish a complete file exclusively, including across independent launches.
+        with tempfile.NamedTemporaryFile(mode='w', dir=root, prefix='.start-') as staged:
+            json.dump(config, staged, indent=2, allow_nan=False)
+            staged.write('\n')
+            staged.flush()
+            try:
+                os.link(staged.name, target)
+            except FileExistsError:
+                raise FileExistsError('Run already exists; resume explicitly') from None
+    rank_zero_call(publish)
+
+
 def run(args, device):
     rank = dist.get_rank()
     root = args.run_dir
@@ -281,8 +304,6 @@ def run(args, device):
                                        sampler=sampler, config=config, device=device)
         if scheduler is not None:
             scheduler.load_state_dict(progress['scheduler'])
-    elif checkpoint.exists() or (root/'config.json').exists():
-        raise FileExistsError('Run already exists; resume explicitly')
 
     def save():
         progress.update(epoch=sampler.epoch, scheduler=scheduler.state_dict() if scheduler else None)
@@ -323,7 +344,7 @@ def run(args, device):
         rank_zero_call(record)
         return True
 
-    rank_zero_call(lambda: atomic_json_write(config, root/'config.json'))
+    publish_training_config(root, config, args.resume)
     if not args.resume:
         save()
     batches = stream_batches(subset, sampler, rank)
