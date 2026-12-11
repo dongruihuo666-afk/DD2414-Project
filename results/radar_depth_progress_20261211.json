@@ -1,0 +1,521 @@
+{
+  "as_of": "2026-12-11T10:40:27+01:00",
+  "dataset": {
+    "splits": {
+      "train": {
+        "scenes": 700,
+        "samples": 28130,
+        "logs": 50
+      },
+      "val": {
+        "scenes": 150,
+        "samples": 6019,
+        "logs": 18
+      }
+    },
+    "overlaps": {
+      "scenes": 0,
+      "samples": 0,
+      "logs": 0
+    },
+    "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+  },
+  "reference": {
+    "official_simplebev_camera_radar_iou": 0.55812030017506,
+    "official_validation_samples": 6016,
+    "project_validation_samples": 6019
+  },
+  "metric": "Vehicle IoU, precision, recall and F1 are pooled fractions on valid BEV cells. Differences are percentage points. DINO validation metrics are losses (lower is better).",
+  "scope": "One seed (125). Update is the latest observed optimizer step from a training log, validation start, or shared phase summary. shared_summary_update is the last published segment cursor. Comparisons use only complete validations at identical supervised updates. Repeated validations are correlated.",
+  "curves_file": "radar_depth_validation_20261211.csv",
+  "phases": {
+    "matched-rms": {
+      "training_commit": "772e86329ca788e0da6faa4ffc0d32f4f51b8e89",
+      "evidence": "radar-depth-ablation-20261207",
+      "jobs": [
+        {
+          "id": "1255438",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "isengard"
+        },
+        {
+          "id": "1255520",
+          "state": "RUNNING",
+          "exit": "0:0",
+          "node": "isengard"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "aa7eba9b06ea5011048d39b26dd5aae5820bcbfb17839d3874e4543ee869cc02",
+        "parent_sha256": null,
+        "rms_mode": "matched",
+        "arm": "matched-rms",
+        "projection": "probability",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW",
+        "pretrain_metric_depth_weight": 0.0
+      },
+      "complete": false,
+      "update": 11515,
+      "shared_summary_update": 6220,
+      "pilot_updates": [
+        2,
+        6
+      ],
+      "validation_count": 16,
+      "latest_validation": {
+        "epoch": "16",
+        "vehicle_iou": 0.5204811706859456,
+        "precision": 0.6721383042397092,
+        "recall": 0.6975884103232699,
+        "f1": 0.6846269203730253,
+        "tp": 2614290,
+        "fp": 1275222,
+        "fn": 1133321,
+        "tn": 234447538,
+        "samples": 6019,
+        "update": 11252,
+        "samples_seen": 450080
+      },
+      "best_validation": {
+        "epoch": "16",
+        "vehicle_iou": 0.5204811706859456,
+        "precision": 0.6721383042397092,
+        "recall": 0.6975884103232699,
+        "f1": 0.6846269203730253,
+        "tp": 2614290,
+        "fp": 1275222,
+        "fn": 1133321,
+        "tn": 234447538,
+        "samples": 6019,
+        "update": 11252,
+        "samples_seen": 450080
+      },
+      "stage": "gt-only",
+      "planned_updates": 25000
+    },
+    "zero-rms": {
+      "training_commit": "772e86329ca788e0da6faa4ffc0d32f4f51b8e89",
+      "evidence": "radar-depth-ablation-20261207",
+      "jobs": [
+        {
+          "id": "1255440",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255519",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "aa7eba9b06ea5011048d39b26dd5aae5820bcbfb17839d3874e4543ee869cc02",
+        "parent_sha256": null,
+        "rms_mode": "zero",
+        "arm": "zero-rms",
+        "projection": "probability",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW",
+        "pretrain_metric_depth_weight": 0.0
+      },
+      "complete": true,
+      "update": 25000,
+      "shared_summary_update": 25000,
+      "pilot_updates": [
+        2,
+        6
+      ],
+      "validation_count": 36,
+      "latest_validation": {
+        "epoch": "final",
+        "vehicle_iou": 0.5170793823879813,
+        "precision": 0.6771082415237673,
+        "recall": 0.6863086910567826,
+        "f1": 0.681677423595415,
+        "tp": 2572018,
+        "fp": 1226515,
+        "fn": 1175593,
+        "tn": 234496245,
+        "samples": 6019,
+        "update": 25000,
+        "samples_seen": 1000000
+      },
+      "best_validation": {
+        "epoch": "16",
+        "vehicle_iou": 0.522004261507762,
+        "precision": 0.6723243826641685,
+        "recall": 0.7001252264442601,
+        "f1": 0.6859432324987611,
+        "tp": 2623797,
+        "fp": 1278779,
+        "fn": 1123814,
+        "tn": 234443981,
+        "samples": 6019,
+        "update": 11252,
+        "samples_seen": 450080
+      },
+      "stage": "gt-only",
+      "planned_updates": 25000
+    },
+    "shuffled-rms": {
+      "training_commit": "772e86329ca788e0da6faa4ffc0d32f4f51b8e89",
+      "evidence": "radar-depth-ablation-20261207",
+      "jobs": [
+        {
+          "id": "1255441",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255676",
+          "state": "RUNNING",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "aa7eba9b06ea5011048d39b26dd5aae5820bcbfb17839d3874e4543ee869cc02",
+        "parent_sha256": null,
+        "rms_mode": "shuffled",
+        "arm": "shuffled-rms",
+        "projection": "probability",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW",
+        "pretrain_metric_depth_weight": 0.0
+      },
+      "complete": false,
+      "update": 19930,
+      "shared_summary_update": 15928,
+      "pilot_updates": [
+        2,
+        6
+      ],
+      "validation_count": 28,
+      "latest_validation": {
+        "epoch": "28",
+        "vehicle_iou": 0.519660193972642,
+        "precision": 0.7027304968731825,
+        "recall": 0.666083272783648,
+        "f1": 0.6839163071241139,
+        "tp": 2496221,
+        "fp": 1055953,
+        "fn": 1251390,
+        "tn": 234666807,
+        "samples": 6019,
+        "update": 19691,
+        "samples_seen": 787640
+      },
+      "best_validation": {
+        "epoch": "24",
+        "vehicle_iou": 0.5245999008763667,
+        "precision": 0.7021567859216495,
+        "recall": 0.6747495938078952,
+        "f1": 0.6881804210728565,
+        "tp": 2528699,
+        "fp": 1072632,
+        "fn": 1218912,
+        "tn": 234650128,
+        "samples": 6019,
+        "update": 16878,
+        "samples_seen": 675120
+      },
+      "stage": "gt-only",
+      "planned_updates": 25000
+    },
+    "unweighted-rms": {
+      "training_commit": "a4a36cf9cd6196d534fffb1434c9a37577039362",
+      "evidence": "radar-depth-recovery-20261210",
+      "jobs": [
+        {
+          "id": "1255599",
+          "state": "RUNNING",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "aa7eba9b06ea5011048d39b26dd5aae5820bcbfb17839d3874e4543ee869cc02",
+        "parent_sha256": null,
+        "rms_mode": "matched",
+        "arm": "unweighted-rms",
+        "projection": "unweighted",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW",
+        "pretrain_metric_depth_weight": 0.0
+      },
+      "complete": false,
+      "update": 7736,
+      "shared_summary_update": 6,
+      "pilot_updates": [
+        2,
+        6
+      ],
+      "validation_count": 10,
+      "latest_validation": {
+        "epoch": "10",
+        "vehicle_iou": 0.5078098521212024,
+        "precision": 0.6695400957915165,
+        "recall": 0.6776543776822087,
+        "f1": 0.6735728001867215,
+        "tp": 2539585,
+        "fp": 1253444,
+        "fn": 1208026,
+        "tn": 234469316,
+        "samples": 6019,
+        "update": 7033,
+        "samples_seen": 281320
+      },
+      "best_validation": {
+        "epoch": "10",
+        "vehicle_iou": 0.5078098521212024,
+        "precision": 0.6695400957915165,
+        "recall": 0.6776543776822087,
+        "f1": 0.6735728001867215,
+        "tp": 2539585,
+        "fp": 1253444,
+        "fn": 1208026,
+        "tn": 234469316,
+        "samples": 6019,
+        "update": 7033,
+        "samples_seen": 281320
+      },
+      "stage": "gt-only",
+      "planned_updates": 25000
+    },
+    "double-dino": {
+      "training_commit": "a4a36cf9cd6196d534fffb1434c9a37577039362",
+      "evidence": "radar-depth-recovery-20261210",
+      "jobs": [
+        {
+          "id": "1255600",
+          "state": "RUNNING",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": 5626,
+          "ranks": 5,
+          "per_rank_batch": 1,
+          "effective_batch": 5,
+          "accumulation": 1
+        },
+        "total_updates": 281300,
+        "initial_state_sha256": "aa7eba9b06ea5011048d39b26dd5aae5820bcbfb17839d3874e4543ee869cc02",
+        "parent_sha256": null,
+        "rms_mode": "matched",
+        "arm": "double-dino",
+        "projection": "probability",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0002,
+        "optimizer": "AdamW",
+        "pretrain_metric_depth_weight": 0.0
+      },
+      "complete": false,
+      "update": 78175,
+      "shared_summary_update": 6,
+      "pilot_updates": [
+        2,
+        6
+      ],
+      "validation_count": 13,
+      "latest_validation": {
+        "epoch": "13",
+        "losses": {
+          "loss": 0.22369785278584994,
+          "image": 0.2051269920596373,
+          "bev": 0.22834056239277448
+        },
+        "samples": 6019,
+        "update": 73138,
+        "samples_seen": 365690
+      },
+      "best_validation": {
+        "epoch": "6",
+        "losses": {
+          "loss": 0.22068519079768395,
+          "image": 0.21415902615029228,
+          "bev": 0.2223167268404297
+        },
+        "samples": 6019,
+        "update": 33756,
+        "samples_seen": 168780
+      },
+      "stage": "dino-pretrain",
+      "planned_updates": 281300
+    },
+    "calibrated-depth": {
+      "training_commit": "a4a36cf9cd6196d534fffb1434c9a37577039362",
+      "evidence": "radar-depth-recovery-20261210",
+      "jobs": [
+        {
+          "id": "1255601",
+          "state": "PENDING",
+          "exit": "0:0",
+          "node": "None assigned",
+          "reason": "Resources"
+        }
+      ],
+      "complete": false,
+      "update": 0,
+      "shared_summary_update": null,
+      "validation_count": 0,
+      "latest_validation": null,
+      "best_validation": null,
+      "stage": "dino-pretrain",
+      "planned_updates": 281300
+    }
+  },
+  "matched_comparisons": [
+    {
+      "arms": [
+        "matched-rms",
+        "zero-rms",
+        "shuffled-rms"
+      ],
+      "shared_validations": 16,
+      "latest_update": 11252,
+      "vehicle_iou": {
+        "matched-rms": 0.5204811706859456,
+        "zero-rms": 0.522004261507762,
+        "shuffled-rms": 0.5178154652854893
+      },
+      "contrasts": [
+        {
+          "first": "matched-rms",
+          "second": "zero-rms",
+          "latest_delta_pp": -0.1523090821816453,
+          "mean_delta_pp": 0.6885632116650096,
+          "first_higher_count": 13
+        },
+        {
+          "first": "matched-rms",
+          "second": "shuffled-rms",
+          "latest_delta_pp": 0.26657054004562974,
+          "mean_delta_pp": -0.14329271010296124,
+          "first_higher_count": 7
+        }
+      ]
+    },
+    {
+      "arms": [
+        "unweighted-rms",
+        "matched-rms"
+      ],
+      "shared_validations": 10,
+      "latest_update": 7033,
+      "vehicle_iou": {
+        "unweighted-rms": 0.5078098521212024,
+        "matched-rms": 0.49745796878563564
+      },
+      "contrasts": [
+        {
+          "first": "unweighted-rms",
+          "second": "matched-rms",
+          "latest_delta_pp": 1.0351883335566803,
+          "mean_delta_pp": 0.6566275999424903,
+          "first_higher_count": 7
+        }
+      ]
+    }
+  ],
+  "recovery_audit": {
+    "id": "1255598",
+    "state": "COMPLETED",
+    "exit": "0:0",
+    "node": "eowyn"
+  },
+  "superseded_startup_failures": {
+    "unweighted-rms-gt-only-1": {
+      "id": "1255439",
+      "state": "FAILED",
+      "exit": "1:0",
+      "node": "isengard"
+    },
+    "double-dino-dino-pretrain-1": {
+      "id": "1255442",
+      "state": "FAILED",
+      "exit": "1:0",
+      "node": "eowyn"
+    },
+    "calibrated-depth-dino-pretrain-1": {
+      "id": "1255443",
+      "state": "FAILED",
+      "exit": "1:0",
+      "node": "eowyn"
+    }
+  },
+  "pending_downstream": "Each pretraining arm is scheduled to receive 25,000 supervised updates after completing 50 pretraining epochs. Neither downstream stage has started."
+}

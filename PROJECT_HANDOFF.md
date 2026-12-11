@@ -6,6 +6,14 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Results published on 11 December 2026
+
+The [results index](results/README.md) records the cluster snapshot taken at 10:40 CET on 11 December 2026. The [machine-readable record](results/radar_depth_progress_20261211.json) includes configurations, source commits, Slurm segments and best and latest validations. The [CSV](results/radar_depth_validation_20261211.csv) contains all 103 completed validation rows in this snapshot.
+
+From the shared radar-depth-ablation-20261207 and radar-depth-recovery-20261210 directories, match jobs.json to sacct -X, then extract TRAIN and VALIDATION lines from the listed segment logs. Read completed phase and pilot JSON records in the same directories. For example, run `grep -h '^VALIDATION ' *.log` in the relevant evidence directory and `sacct -X -j JOB_IDS -P` for the recorded jobs. The export checked each row's 6,019 samples, recomputed segmentation metrics from pooled confusion counts, reconciled logged validations with phase summaries, and checked dataset and initialization hashes within the study. A terminal score requires a complete phase summary at the configured budget. These single-seed validation results do not isolate the cause of the gap to the official checkpoint.
+
+Complete the two supervised controls and projection comparison at 25,000 updates, then compare the two pretraining treatments after both complete downstream training.
+
 ## Distributed startup recovery — 10 December 2026
 
 Three jobs exited before update zero after slower ranks observed config.json created by rank zero (1255439, 1255442, 1255443). The training entry point now admits a fresh run on rank zero, exclusively publishes a complete config, and broadcasts success or failure to all ranks. Exact-checkpoint resume still validates the original config. The model, data, losses, seed, optimizer, budgets and number of ranks are unchanged.
