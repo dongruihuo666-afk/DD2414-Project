@@ -1,0 +1,294 @@
+{
+  "as_of": "2026-12-11T10:40:27+01:00",
+  "dataset": {
+    "splits": {
+      "train": {
+        "scenes": 700,
+        "samples": 28130,
+        "logs": 50
+      },
+      "val": {
+        "scenes": 150,
+        "samples": 6019,
+        "logs": 18
+      }
+    },
+    "overlaps": {
+      "scenes": 0,
+      "samples": 0,
+      "logs": 0
+    },
+    "manifest_sha256": "dc39006dffbf036d5ea7728dad9348b822c78cd47cd02c226b638271c3420c5d"
+  },
+  "reference": {
+    "official_simplebev_camera_radar_iou": 0.55812030017506,
+    "official_validation_samples": 6016,
+    "project_validation_samples": 6019
+  },
+  "metric": "Vehicle IoU, precision, recall and F1 are pooled fractions on valid BEV cells. Differences are percentage points. DINO validation metrics are losses (lower is better).",
+  "scope": "One seed (125). Update is the latest observed optimizer step from a training log, validation start, or shared phase summary. shared_summary_update is the last published segment cursor. Comparisons use only complete validations at identical supervised updates. Repeated validations are correlated.",
+  "curves_file": "imagenet_gt_validation_20261211.csv",
+  "phases": {
+    "gt-only": {
+      "training_commit": "cf060ea4e45ebda270e286545746523ba9929986",
+      "evidence": "imagenet-gt-20261129/recovery-ddp-20261130",
+      "jobs": [
+        {
+          "id": "1254498",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1254752",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255084",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "9d8400aef9d54f9e28e2770f0f282062c12d2a663b43647bdbb03bb338a0c255",
+        "parent_sha256": null,
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW"
+      },
+      "complete": true,
+      "update": 25000,
+      "shared_summary_update": 25000,
+      "validation_count": 36,
+      "latest_validation": {
+        "epoch": "final",
+        "vehicle_iou": 0.5229255398601526,
+        "precision": 0.6974727318607057,
+        "recall": 0.6763289999949301,
+        "f1": 0.6867381578066802,
+        "tp": 2534618,
+        "fp": 1099385,
+        "fn": 1212993,
+        "tn": 234623375,
+        "samples": 6019,
+        "update": 25000,
+        "samples_seen": 1000000
+      },
+      "best_validation": {
+        "epoch": "final",
+        "vehicle_iou": 0.5229255398601526,
+        "precision": 0.6974727318607057,
+        "recall": 0.6763289999949301,
+        "f1": 0.6867381578066802,
+        "tp": 2534618,
+        "fp": 1099385,
+        "fn": 1212993,
+        "tn": 234623375,
+        "samples": 6019,
+        "update": 25000,
+        "samples_seen": 1000000
+      },
+      "stage": "gt-only",
+      "planned_updates": 25000
+    },
+    "dino-pretrain": {
+      "training_commit": "cf060ea4e45ebda270e286545746523ba9929986",
+      "evidence": "imagenet-gt-20261129/recovery-ddp-20261130",
+      "jobs": [
+        {
+          "id": "1254499",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1254753",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255085",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255376",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": 14065,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 2,
+          "accumulation": 1
+        },
+        "total_updates": 703250,
+        "initial_state_sha256": "9d8400aef9d54f9e28e2770f0f282062c12d2a663b43647bdbb03bb338a0c255",
+        "parent_sha256": null,
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0002,
+        "optimizer": "AdamW"
+      },
+      "complete": true,
+      "update": 703250,
+      "shared_summary_update": 703250,
+      "validation_count": 50,
+      "latest_validation": {
+        "epoch": "50",
+        "losses": {
+          "loss": 0.22007484206860795,
+          "image": 0.18635230313495735,
+          "bev": 0.22850547169313062
+        },
+        "samples": 6019,
+        "update": 703250,
+        "samples_seen": 1406500
+      },
+      "best_validation": {
+        "epoch": "10",
+        "losses": {
+          "loss": 0.1670639489683465,
+          "image": 0.19573344892096056,
+          "bev": 0.15989657018465506
+        },
+        "samples": 6019,
+        "update": 140650,
+        "samples_seen": 281300
+      },
+      "stage": "dino-pretrain",
+      "planned_updates": 703250
+    },
+    "dino-gt": {
+      "training_commit": "cf060ea4e45ebda270e286545746523ba9929986",
+      "evidence": "imagenet-gt-20261129/recovery-ddp-20261130",
+      "jobs": [
+        {
+          "id": "1255389",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255469",
+          "state": "COMPLETED",
+          "exit": "0:0",
+          "node": "eowyn"
+        },
+        {
+          "id": "1255677",
+          "state": "PENDING",
+          "exit": "0:0",
+          "node": "None assigned",
+          "reason": "ReqNodeNotAvail, UnavailableNodes:eowyn"
+        }
+      ],
+      "config": {
+        "distributed_training": {
+          "updates_per_epoch": null,
+          "ranks": 2,
+          "per_rank_batch": 1,
+          "effective_batch": 40,
+          "accumulation": 20
+        },
+        "total_updates": 25000,
+        "initial_state_sha256": "9d8400aef9d54f9e28e2770f0f282062c12d2a663b43647bdbb03bb338a0c255",
+        "parent_sha256": "1b1c9458603551cc7ec31d859e3367546d40f569d5dc84974f488d35ee3888f8",
+        "image_resolution": [
+          448,
+          800
+        ],
+        "seed": 125,
+        "nsweeps": 10,
+        "velocity": "full",
+        "learning_rate": 0.0005,
+        "optimizer": "AdamW"
+      },
+      "complete": false,
+      "update": 24127,
+      "shared_summary_update": 24127,
+      "validation_count": 34,
+      "latest_validation": {
+        "epoch": "34",
+        "vehicle_iou": 0.5036895106168758,
+        "precision": 0.6820572457432872,
+        "recall": 0.6582422775469492,
+        "f1": 0.6699381847922069,
+        "tp": 2466836,
+        "fp": 1149922,
+        "fn": 1280775,
+        "tn": 234572838,
+        "samples": 6019,
+        "update": 23911,
+        "samples_seen": 956440
+      },
+      "best_validation": {
+        "epoch": "20",
+        "vehicle_iou": 0.5108593655559198,
+        "precision": 0.6781717739650154,
+        "recall": 0.674339199025726,
+        "f1": 0.6762500563617309,
+        "tp": 2527161,
+        "fp": 1199271,
+        "fn": 1220450,
+        "tn": 234523489,
+        "samples": 6019,
+        "update": 14065,
+        "samples_seen": 562600
+      },
+      "stage": "dino-gt",
+      "planned_updates": 25000
+    }
+  },
+  "matched_comparisons": [
+    {
+      "arms": [
+        "dino-gt",
+        "gt-only"
+      ],
+      "shared_validations": 34,
+      "latest_update": 23911,
+      "vehicle_iou": {
+        "dino-gt": 0.5036895106168758,
+        "gt-only": 0.5186822548381094
+      },
+      "contrasts": [
+        {
+          "first": "dino-gt",
+          "second": "gt-only",
+          "latest_delta_pp": -1.4992744221233534,
+          "mean_delta_pp": -0.9510633504317861,
+          "first_higher_count": 5
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,18 @@ checkpoints belong in ignored output storage. Original detailed evidence remains
 recoverable from this branch's pre-cleanup tag. Records are dated snapshots,
 not current training-status queries or newly measured results.
 
+## RPL snapshot for 11 December 2026 at 10:40 CET
+
+See the [snapshot](imagenet_gt_progress_20261211.json) and [full validation curves](imagenet_gt_validation_20261211.csv).
+
+The direct supervised run completed all 25,000 updates with 52.29% Vehicle IoU on 6,019 validation samples. Precision was 69.75%, recall 67.63% and F1 68.67%. The gap to the official camera and radar checkpoint was 3.52 percentage points. The official evaluation covers 6,016 frames.
+
+The 50-epoch DINO pretraining run finished at 0.2201 validation loss. Its supervised follow-up saved update 24,127 of 25,000 and its continuation (job 1255677) was pending. At the latest common validation, update 23,911, direct supervision scored 51.87% and DINO followed by supervision scored 50.37%. The latter peaked at 51.09% so far. Its final Vehicle IoU is pending.
+
+The original direct-GT arm already trails the released Simple-BEV checkpoint at a matched labeled-sample budget. The project changes camera lifting, radar encoding and per-device batch size. The present comparison measures the effect of adding DINO within the project architecture. Attribution of the baseline gap requires separate controls. See the [projection and RMS study](https://github.com/dongruihuo666-afk/DD2414-Project/blob/experiment/rpl-radar-depth-ablation/results/README.md).
+
+## Earlier results
+
 The [4 December ImageNet study snapshot](imagenet_gt_progress_20261204.json)
 records audit and pilot evidence, checkpointed Slurm segments and the full
 validation curves observed so far. The direct GT arm peaked at 51.68%

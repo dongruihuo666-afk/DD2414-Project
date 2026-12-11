@@ -6,6 +6,14 @@ This branch contains the ten-sweep depth and velocity studies, including the 50-
 Experiment settings are in [EXPERIMENT.md](docs/EXPERIMENT.md); source and asset
 recovery details are in [REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
 
+## Results published on 11 December 2026
+
+The [results index](results/README.md) records the cluster snapshot taken at 10:40 CET on 11 December 2026. The [machine-readable record](results/imagenet_gt_progress_20261211.json) includes configurations, source commits, Slurm segments and best and latest validations. The [CSV](results/imagenet_gt_validation_20261211.csv) contains all 120 completed validation rows in this snapshot.
+
+In the shared imagenet-gt-20261129/recovery-ddp-20261130 directory, match jobs.tsv to sacct -X, read each phase summary and extract the VALIDATION lines from the corresponding dd2414-imagenet logs. For example, run `grep -h '^VALIDATION ' *.log` in the relevant evidence directory and `sacct -X -j JOB_IDS -P` for the recorded jobs. The export checked each row's 6,019 samples, recomputed segmentation metrics from pooled confusion counts, reconciled logged validations with phase summaries, and checked dataset and initialization hashes within the study. A terminal score requires a complete phase summary at the configured budget. These single-seed validation results do not isolate the cause of the gap to the official checkpoint.
+
+After the pending supervised continuation reaches update 25,000, compare both final scores at the same budget.
+
 ## RPL training progress — 2026-12-04
 
 - Published the [progress snapshot](results/imagenet_gt_progress_20261204.json)
