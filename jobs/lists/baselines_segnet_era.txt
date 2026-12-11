@@ -1,0 +1,12 @@
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=velocity --out=probe_results/simplebev_rad_velocity_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=velocity --out=probe_results/simplebev_rgb_velocity_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=decoder --train_iters=35000 --out=probe_results/simplebev_rgb_decoder_35k_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=decoder --train_iters=35000 --out=probe_results/simplebev_rad_decoder_35k_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=linear --out=probe_results/simplebev_rgb_linear_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=linear --out=probe_results/simplebev_rad_linear_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=decoder --out=probe_results/simplebev_rgb_decoder_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=decoder --out=probe_results/simplebev_rad_decoder_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=model --out=probe_results/simplebev_rad_model_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=model --radar_mode=empty --out=probe_results/simplebev_rad_model_radar-empty_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=model --out=probe_results/simplebev_rgb_model_era.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=model --radar_mode=wrong --out=probe_results/simplebev_rad_model_radar-wrong_era.json

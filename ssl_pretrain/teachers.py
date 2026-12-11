@@ -4,6 +4,8 @@ import importlib
 import sys
 from pathlib import Path
 
+import os
+
 import torch
 import torch.nn.functional as F
 
@@ -33,6 +35,10 @@ def teacher_size(H, W, short=448):
 
 
 def load_dino(name='dinov2_vits14_reg', device='cuda', hub_dir=None):
+    if not hub_dir:
+        # use the cached repo when present: torch.hub otherwise queries GitHub on every load
+        cached = os.path.join(torch.hub.get_dir(), 'facebookresearch_dinov2_main')
+        hub_dir = cached if os.path.isdir(cached) else None
     if hub_dir:
         model = torch.hub.load(hub_dir, name, source='local')
     else:

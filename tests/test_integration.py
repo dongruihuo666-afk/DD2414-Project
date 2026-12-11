@@ -29,8 +29,19 @@ def small_ssl(use_radar=True, rand_flip=True):
                      encoder_pretrained=False)
 
 
+class Wrap(torch.nn.Module):
+    """Stands in for DataParallel (which insists on cuda:0 whenever a GPU is visible)."""
+
+    def __init__(self, module):
+        super().__init__()
+        self.module = module
+
+    def forward(self, *a, **k):
+        return self.module(*a, **k)
+
+
 def test_finetune_run_model_ssl():
-    model = torch.nn.DataParallel(small_ssl())
+    model = Wrap(small_ssl())
     model.train()
     loss_fn = train_nuscenes.SimpleLoss(2.13)
     loss, metrics = train_nuscenes.run_model(model, loss_fn, full_sample(), device='cpu')

@@ -15,6 +15,7 @@ DEFAULT_WEIGHTS = dict(
     occ_rad=1.0,         # radar BEV -> teacher + held-out radar occupancy (camera -> radar)
     occ_fused=1.0,
     vel=0.2,             # fused BEV radial velocity at held-out radar returns
+    flow=0.5,            # fused BEV velocity -> radar-corrected pseudo scene flow (if enabled)
 )
 
 
@@ -48,7 +49,8 @@ def radar_anchor_depth(depth_logp, bins, anchors):
     exp_log = (depth_logp.exp() * log_c.view(1, -1, 1, 1)).sum(1)              # (N, h, w)
     u = anchors['u'].round().long().clamp(0, w - 1)
     v = anchors['v'].round().long().clamp(0, h - 1)
-    pred = exp_log[anchors['n'], v, u]
+    n = anchors['n'].clamp(0, N - 1)
+    pred = exp_log[n, v, u]
     loss = F.smooth_l1_loss(pred, torch.log(anchors['z']), reduction='none', beta=0.1)
     return _masked_mean(loss, anchors['w'])
 
@@ -80,6 +82,9 @@ def radial_velocity(vel_map, vt, grid, keep=None):
         return vel_map.sum() * 0.0
     B = vel_map.shape[0]
     gx, gz = grid.to_cell(vt['x'], vt['z'])
+    sel = sel & (gx >= -0.5) & (gx <= grid.X - 0.5) & (gz >= -0.5) & (gz <= grid.Z - 0.5)
+    if not sel.any():
+        return vel_map.sum() * 0.0
     nx = 2 * gx / (grid.X - 1) - 1
     nz = 2 * gz / (grid.Z - 1) - 1
     samp = F.grid_sample(vel_map.float(), torch.stack((nx, nz), -1).unsqueeze(1),

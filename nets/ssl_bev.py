@@ -89,12 +89,15 @@ class DepthBins:
 class SSLBEVNet(nn.Module):
     def __init__(self, Z, Y, X, vox_util, latent_dim=128, depth_bins=64, dmin=1.0,
                  dmax=64.0, teacher_dim=384, use_radar=True, rand_flip=False,
-                 encoder_pretrained=True):
+                 encoder_pretrained=True, lift_half_pixel=True):
         super().__init__()
         self.Z, self.Y, self.X = Z, Y, X
         self.latent_dim = latent_dim
         self.use_radar = use_radar
         self.rand_flip = rand_flip
+        # pixel-centre convention for image->feature intrinsics (targets use it too);
+        # False reproduces the corner convention used by the v1 checkpoints
+        self.lift_half_pixel = lift_half_pixel
         self.bins = DepthBins(depth_bins, dmin, dmax)
         self.cell_xz = (vox_util.XMAX - vox_util.XMIN) / X
         self.x_center = 0.5 * (vox_util.XMIN + vox_util.XMAX)
@@ -143,6 +146,11 @@ class SSLBEVNet(nn.Module):
         feats: (B*S, C, h, w); depth_logp: (B*S, D, h, w). Returns
         volume (B, C, Z, Y, X), surface mass (B, 1, Z, X), visibility (B, 1, Z, X).
         """
+        with torch.autocast('cuda', enabled=False):   # geometry in fp32 (bf16 shifts pixels)
+            return self._lift(feats.float(), depth_logp.float(), featpix_T_cams.float(),
+                              camXs_T_cam0.float(), B, S)
+
+    def _lift(self, feats, depth_logp, featpix_T_cams, camXs_T_cam0, B, S):
         Z, Y, X = self.Z, self.Y, self.X
         N, C, h, w = feats.shape
         xyz = self.xyz_cam0.expand(N, -1, -1)
@@ -175,7 +183,13 @@ class SSLBEVNet(nn.Module):
         depth_logp = F.log_softmax(self.depth_head(feats).float(), dim=1)
         _, C, h, w = feats.shape
         pix_T_cams_ = utils.basic.pack_seqdim(pix_T_cams, B)
-        featpix_T_cams = utils.geom.scale_intrinsics(pix_T_cams_, w / float(W), h / float(H))
+        sx, sy = w / float(W), h / float(H)
+        if self.lift_half_pixel:
+            fx, fy, x0, y0 = utils.geom.split_intrinsics(pix_T_cams_.float())
+            featpix_T_cams = utils.geom.merge_intrinsics(fx * sx, fy * sy, (x0 + 0.5) * sx - 0.5,
+                                                         (y0 + 0.5) * sy - 0.5)
+        else:
+            featpix_T_cams = utils.geom.scale_intrinsics(pix_T_cams_, sx, sy)
         camXs_T_cam0 = utils.geom.safe_inverse(utils.basic.pack_seqdim(cam0_T_camXs, B))
         if torch.is_grad_enabled():
             # recompute the (large) lifted volume in backward instead of storing it

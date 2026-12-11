@@ -1,0 +1,8 @@
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670305} --out=probe_results/simplebev_rad_f0.01_linear.json
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670305} --radar_mode=empty --out=probe_results/simplebev_rad_f0.01_linear_radar-empty.json
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670306} --out=probe_results/simplebev_rad_f0.1_linear.json
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670306} --radar_mode=empty --out=probe_results/simplebev_rad_f0.1_linear_radar-empty.json
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670307} --use_radar=False --out=probe_results/simplebev_rgb_f0.01_linear.json
+--model_type=segnet --era_resize=False --readout=linear --init_dir={FT:18670308} --use_radar=False --out=probe_results/simplebev_rgb_f0.1_linear.json
+--model_type=segnet --era_resize=False --readout=linear --out=probe_results/simplebev_rad_imagenet_linear.json
+--model_type=segnet --era_resize=False --readout=linear --use_radar=False --out=probe_results/simplebev_rgb_imagenet_linear.json

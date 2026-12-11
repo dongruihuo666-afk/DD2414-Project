@@ -1,0 +1,11 @@
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=linear --out=probe_results/v2full_fused_linear.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=cam --readout=linear --out=probe_results/v2full_cam_linear.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=rad --readout=linear --out=probe_results/v2full_rad_linear.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=linear --radar_mode=empty --out=probe_results/v2full_fused_linear_radar-empty.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=linear --radar_mode=wrong --out=probe_results/v2full_fused_linear_radar-wrong.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=decoder --train_iters=35000 --out=probe_results/v2full_fused_decoder_35k.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=cam --readout=decoder --train_iters=35000 --out=probe_results/v2full_cam_decoder_35k.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=rad --readout=decoder --train_iters=35000 --out=probe_results/v2full_rad_decoder_35k.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=decoder --train_iters=35000 --radar_mode=empty --out=probe_results/v2full_fused_decoder_35k_radar-empty.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=decoder --train_iters=35000 --radar_mode=wrong --out=probe_results/v2full_fused_decoder_35k_radar-wrong.json
+--model_type=ssl --init_dir=checkpoints_ssl/v2_full_32x1_18632445 --branch=fused --readout=velocity --out=probe_results/v2full_fused_velocity.json

@@ -31,7 +31,8 @@ def load(ckpt_dir, model, optimizer=None, scheduler=None, model_ema=None, step=0
         print('...there is no full checkpoint here!')
         print('-- note this function no longer appends "saved_checkpoints/" before the ckpt_dir --')
     else:
-        ckpt_names = os.listdir(ckpt_dir)
+        # only '<model_name>-<step>.pth' files (run dirs also hold config.json etc.)
+        ckpt_names = [i for i in os.listdir(ckpt_dir) if i.startswith(model_name + '-') and i.endswith('.pth')]
         steps = [int((i.split('-')[1]).split('.')[0]) for i in ckpt_names]
         if len(ckpt_names) > 0:
             if step==0:

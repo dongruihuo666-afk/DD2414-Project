@@ -7,6 +7,7 @@ from fire import Fire
 from nets.segnet import Segnet
 from nets.ssl_bev import SSLBEVNet
 from nets.radar_uncertainty import radar_ego_to_cam0
+from ssl_pretrain import wb
 import utils.misc
 import utils.improc
 import utils.vox
@@ -298,6 +299,8 @@ def main(
         init_ckpt='',            # SSL pretraining checkpoint dir/file (model_type='ssl')
         encoder_pretrained=True, # ImageNet init for SSLBEVNet when no init_ckpt
         label_frac=1.0,          # fraction of labelled training frames
+        rotate_radar_velocity=None,  # rotate radar velocities into ego frame; default: only for 'ssl'
+                                     # (official Segnet: unrotated). SegnetSSL checkpoints need True.
         freeze_backbone=False,   # train only the decoder (frozen-backbone probe)
         # cuda
         device_ids=[0,1,2,3],
@@ -326,6 +329,11 @@ def main(
 
     # set up ckpt and logging 
     ckpt_dir = os.path.join(ckpt_dir, model_name)
+    if os.environ.get('FT_CKPT_FILE'):   # lets job scripts find exactly this run's checkpoints
+        with open(os.environ['FT_CKPT_FILE'], 'w') as f:
+            f.write(ckpt_dir + '\n')
+    wb.init(model_name, {k: v for k, v in locals().items() if isinstance(v, (int, float, str, bool, list))},
+            group='finetune', job_type='finetune', tags=[exp_name, model_type])
     writer_t = SummaryWriter(os.path.join(log_dir, model_name + '/t'), max_queue=10, flush_secs=60)
     if do_val:
         writer_v = SummaryWriter(os.path.join(log_dir, model_name + '/v'), max_queue=10, flush_secs=60)
@@ -365,7 +373,7 @@ def main(
         nsweeps=nsweeps,
         do_shuffle_cams=do_shuffle_cams,
         get_tids=True,
-        rotate_radar_velocity=(model_type == 'ssl'),
+        rotate_radar_velocity=(model_type == 'ssl') if rotate_radar_velocity is None else rotate_radar_velocity,
     )
     if label_frac < 1.0:
         n_train = len(train_dataloader.dataset)
@@ -404,8 +412,25 @@ def main(
             print('  unexpected:', unexpected)
             assert all(k.startswith(('decoder.', 'ce_weight', 'center_weight', 'offset_weight'))
                        for k in missing), 'SSL checkpoint does not match SSLBEVNet'
+            assert not unexpected, 'SSL checkpoint has weights the model does not use (e.g. use_radar mismatch)'
     else:
-        model = Segnet(Z, Y, X, vox_util, use_radar=use_radar, use_lidar=use_lidar, use_metaradar=use_metaradar, do_rgbcompress=do_rgbcompress, encoder_type=encoder_type, rand_flip=rand_flip)
+        model = Segnet(Z, Y, X, vox_util, use_radar=use_radar, use_lidar=use_lidar, use_metaradar=use_metaradar, do_rgbcompress=do_rgbcompress, encoder_type=encoder_type, rand_flip=rand_flip,
+                       encoder_pretrained=encoder_pretrained and not init_ckpt)
+        if init_ckpt:   # SegnetSSL pretraining checkpoint (unchanged Simple-BEV network + SSL heads)
+            import pathlib
+            from nets.segnet_ssl import segnet_state_from_ssl
+            path = pathlib.Path(init_ckpt)
+            if path.is_dir():
+                path = sorted(path.glob('model-*.pth'), key=lambda p: int(p.stem.split('-')[1]))[-1]
+            state = torch.load(path, map_location='cpu', weights_only=False)['model_state_dict']
+            state = {k: v for k, v in segnet_state_from_ssl(state).items()
+                     if not k.startswith(('decoder.', 'ce_weight', 'center_weight', 'offset_weight'))}
+            missing, unexpected = model.load_state_dict(state, strict=False)
+            print('loaded SegnetSSL checkpoint', path)
+            print('  missing (expected: decoder + loss weights only):', missing)
+            assert all(k.startswith(('decoder.', 'ce_weight', 'center_weight', 'offset_weight'))
+                       for k in missing), 'SegnetSSL checkpoint does not match Segnet'
+            assert not unexpected, f'unexpected keys (use_radar mismatch?): {unexpected[:5]}'
     model = model.to(device)
     if freeze_backbone:
         for name, p in model.named_parameters():
@@ -574,7 +599,7 @@ def main(
                 model.module.decoder.train()
         
         # save model checkpoint
-        if np.mod(global_step, save_freq)==0:
+        if np.mod(global_step, save_freq)==0 or global_step == max_iters:
             saverloader.save(ckpt_dir, optimizer, model.module, global_step, keep_latest=keep_latest)
         
         # log lr and time

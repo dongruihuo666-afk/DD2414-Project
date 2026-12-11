@@ -1,0 +1,3 @@
+--model_type=ssl --use_radar=False --init_dir=checkpoints_ssl/v2_noradar_32x1_18632307 --branch=cam --readout=linear --out=probe_results/v2noradar_cam_linear.json
+--model_type=ssl --use_radar=False --init_dir=checkpoints_ssl/v2_noradar_32x1_18632307 --branch=cam --readout=decoder --train_iters=35000 --out=probe_results/v2noradar_cam_decoder_35k.json
+--model_type=ssl --use_radar=False --init_dir=checkpoints_ssl/v2_noradar_32x1_18632307 --branch=cam --readout=velocity --out=probe_results/v2noradar_cam_velocity.json

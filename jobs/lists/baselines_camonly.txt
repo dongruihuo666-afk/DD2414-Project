@@ -1,0 +1,4 @@
+--model_type=ssl --use_radar=False --branch=cam --readout=linear --out=probe_results/imagenet_sslarch_camonly_linear.json
+--model_type=ssl --use_radar=False --branch=cam --readout=decoder --train_iters=35000 --out=probe_results/imagenet_sslarch_camonly_decoder_35k.json
+--model_type=ssl --encoder_pretrained=False --readout=linear --out=probe_results/random_sslarch_linear.json
+--model_type=ssl --encoder_pretrained=False --readout=decoder --train_iters=35000 --out=probe_results/random_sslarch_decoder_35k.json

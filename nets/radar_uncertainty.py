@@ -217,7 +217,11 @@ class RadarUncertaintyEncoder(nn.Module):
             # not fall between cell centres, then normalise each kernel so a
             # return contributes exactly `conf` evidence (mass conserving).
             cov = cov + torch.diag(cov.new_tensor([self.cell_x ** 2, self.cell_z ** 2]) / 4.0)
-            inv = torch.linalg.inv(cov)                             # (P, 2, 2)
+            # Closed-form 2x2 inverse. torch.linalg.inv lazily loads its backend and
+            # races ("lazy wrapper should be called at most once") under DataParallel.
+            a, b, c, d = cov[:, 0, 0], cov[:, 0, 1], cov[:, 1, 0], cov[:, 1, 1]
+            det = (a * d - b * c).clamp_min(1e-12)
+            inv = torch.stack((torch.stack((d, -b), -1), torch.stack((-c, a), -1)), -2) / det[:, None, None]
             maha = torch.einsum('pki,pij,pkj->pk', d_m, inv, d_m)
             kern = torch.exp(-0.5 * maha)
             kern = kern / kern.sum(1, keepdim=True).clamp_min(1e-6)

@@ -75,7 +75,9 @@ def align_depth_scale(depth, radar, anchor_valid, cam0_T_camXs, pix_T_cams, imag
             m = inside[b, s]
             if m.sum() < min_anchors:
                 continue
-            d_t = depth[b, s, 0, vt[b, s, m].round().long(), ut[b, s, m].round().long()]
+            vi = vt[b, s, m].round().long().clamp(0, Ht - 1)
+            ui = ut[b, s, m].round().long().clamp(0, Wt - 1)
+            d_t = depth[b, s, 0, vi, ui]
             ok = (d_t > 1.0) & (d_t < max_depth)
             if ok.sum() < min_anchors:
                 continue
@@ -260,6 +262,22 @@ def occupancy_target(depth, pix_T_cams, cam0_T_camXs, ego_T_cam0, image_hw, grid
 
 
 # ----------------------------------------------------------- velocity target
+def doppler_direction(x, z, v, eps=0.1):
+    """Unit vector and speed of the measured radial velocity.
+
+    nuScenes (vx_comp, vy_comp) is the sensor-radial velocity resolved in xy, so its own
+    direction is the radar's line of sight. Using it (instead of the ray from the reference
+    camera, up to ~4.5 m away from the radar) avoids a parallax bias for close returns.
+    Near-zero velocities fall back to the ray from the BEV origin with speed 0.
+    """
+    speed = v.norm(dim=-1)
+    rng = torch.sqrt(x * x + z * z).clamp_min(1e-3)
+    ur_cam = torch.stack((x / rng, z / rng), -1)
+    moving = speed > eps
+    ur = torch.where(moving[..., None], v / speed.clamp_min(eps)[..., None], ur_cam)
+    return ur, torch.where(moving, speed, torch.zeros_like(speed))
+
+
 @torch.no_grad()
 def radial_velocity_targets(radar, target_valid):
     """Held-out returns: BEV position, radial unit vector, Doppler speed, weight.
@@ -269,9 +287,7 @@ def radial_velocity_targets(radar, target_valid):
     """
     std, prior = decode_uncertainty(radar)
     x, z = radar[..., F_X], radar[..., F_Z]
-    rng = torch.sqrt(x * x + z * z).clamp_min(1e-3)
-    ur = torch.stack((x / rng, z / rng), -1)
     v = torch.stack((radar[..., F_VX_COMP], radar[..., F_VZ_COMP]), -1)
-    v_r = (v * ur).sum(-1)
+    ur, v_r = doppler_direction(x, z, v)
     weight = prior / (1.0 + std['vlong'] ** 2)
     return dict(x=x, z=z, ur=ur, v_r=v_r, weight=weight * target_valid.float(), valid=target_valid)

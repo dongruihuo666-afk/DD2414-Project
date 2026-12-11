@@ -1,0 +1,3 @@
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rgb12_22:43:46 --use_radar=False --readout=decoder --train_iters=35000 --out=probe_results/simplebev_rgb_decoder_35k.json
+--model_type=segnet --init_dir=checkpoints/8x5_5e-4_rad25_18:55:34 --readout=decoder --train_iters=35000 --out=probe_results/simplebev_rad_decoder_35k.json
+--model_type=ssl --readout=decoder --train_iters=35000 --out=probe_results/imagenet_sslarch_decoder_35k.json

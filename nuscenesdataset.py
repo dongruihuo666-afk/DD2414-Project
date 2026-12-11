@@ -598,14 +598,20 @@ def get_local_map(nmap, center, stretch, layer_names, line_names):
 
 
 class NuscData(torch.utils.data.Dataset):
-    def __init__(self, nusc, is_train, data_aug_conf, centroid=None, bounds=None, res_3d=None, nsweeps=1, seqlen=1, refcam_id=1, get_tids=False, temporal_aug=False, use_radar_filters=False, do_shuffle_cams=True, rotate_radar_velocity=False):
+    def __init__(self, nusc, is_train, data_aug_conf, centroid=None, bounds=None, res_3d=None, nsweeps=1, seqlen=1, refcam_id=1, get_tids=False, temporal_aug=False, use_radar_filters=False, do_shuffle_cams=True, rotate_radar_velocity=False, get_motion=False, get_future_lidar=0):
         self.nusc = nusc
+        # get_future_lidar=K: also return the LIDAR_TOP keyframes t+1..t+K (single sweep, each in its own
+        # ego frame), their validity and cur_ego_T_fut_ego (forecasting pretraining baselines)
+        self.get_future_lidar = int(get_future_lidar)
         self.is_train = is_train
         self.data_aug_conf = data_aug_conf
         # self.grid_conf = grid_conf
         self.nsweeps = nsweeps
         self.use_radar_filters = use_radar_filters
         self.rotate_radar_velocity = rotate_radar_velocity
+        # get_motion: also return each camera's previous sweep (same augmentation),
+        # per-camera ego motion between the two timestamps, and a GT velocity BEV map
+        self.get_motion = get_motion
         self.do_shuffle_cams = do_shuffle_cams
         self.res_3d = res_3d
         self.bounds = bounds
@@ -787,6 +793,7 @@ class NuscData(torch.utils.data.Dataset):
         rots = []
         trans = []
         intrins = []
+        prev_imgs, cur_T_prevs, dts, prev_valid = [], [], [], []
         for cam in cams:
             samp = self.nusc.get('sample_data', rec['data'][cam])
 
@@ -818,11 +825,30 @@ class NuscData(torch.utils.data.Dataset):
                 checkpoint_era_resize=self.data_aug_conf.get('checkpoint_era_resize', False))
             imgs.append(totorch_img(img))
 
+            if self.get_motion:
+                has_prev = samp['prev'] != ''
+                psamp = self.nusc.get('sample_data', samp['prev']) if has_prev else samp
+                pimg = Image.open(os.path.join(self.dataroot, psamp['filename']))
+                pimg = img_transform(pimg, resize_dims, crop,
+                    checkpoint_era_resize=self.data_aug_conf.get('checkpoint_era_resize', False))
+                prev_imgs.append(totorch_img(pimg))
+                # ego(t) <- ego(t-1) for this camera's two timestamps
+                pose_c = self.nusc.get('ego_pose', samp['ego_pose_token'])
+                pose_p = self.nusc.get('ego_pose', psamp['ego_pose_token'])
+                g_T_c = transform_matrix(pose_c['translation'], Quaternion(pose_c['rotation']))
+                g_T_p = transform_matrix(pose_p['translation'], Quaternion(pose_p['rotation']))
+                cur_T_prevs.append(torch.Tensor(np.linalg.inv(g_T_c) @ g_T_p))
+                dts.append(torch.tensor(1e-6 * (samp['timestamp'] - psamp['timestamp'])).float())
+                prev_valid.append(torch.tensor(float(has_prev)))
+
             intrins.append(intrin)
             rots.append(rot)
             trans.append(tran)
 
             
+        if self.get_motion:
+            self._motion = dict(prev_imgs=torch.stack(prev_imgs), cur_T_prev=torch.stack(cur_T_prevs),
+                                dt=torch.stack(dts), prev_valid=torch.stack(prev_valid))
         return (torch.stack(imgs), torch.stack(rots), torch.stack(trans),torch.stack(intrins))
 
 
@@ -969,6 +995,7 @@ class NuscData(torch.utils.data.Dataset):
         egopose = self.nusc.get('ego_pose', self.nusc.get('sample_data', rec['data']['LIDAR_TOP'])['ego_pose_token'])
         trans = -np.array(egopose['translation'])
         rot = Quaternion(egopose['rotation']).inverse
+        self._box_vel = []
         lrtlist = []
         boxlist = []
         vislist = []
@@ -992,6 +1019,9 @@ class NuscData(torch.utils.data.Dataset):
             box = Box(inst['translation'], inst['size'], Quaternion(inst['rotation']))
             box.translate(trans)
             box.rotate(rot)
+            if self.get_motion:
+                vel_global = self.nusc.box_velocity(tok)
+                self._box_vel.append(rot.rotation_matrix @ vel_global)   # ego frame (NaN if unknown)
 
             tidlist.append(inst['instance_token'])
 
@@ -1091,6 +1121,12 @@ class VizData(NuscData):
         intrin_0 = intrins[0].clone()
         intrins[0] = intrin_ref
         intrins[refcam_id] = intrin_0
+
+        if self.get_motion:
+            for key in self._motion:
+                v = self._motion[key]
+                v_ref, v_0 = v[refcam_id].clone(), v[0].clone()
+                v[0], v[refcam_id] = v_ref, v_0
         
         radar_data = self.get_radar_data(rec, nsweeps=self.nsweeps)
 
@@ -1110,11 +1146,27 @@ class VizData(NuscData):
             lrtlist_cam = utils.geom.apply_4x4_to_lrt(cam_T_velo[0:1].repeat(N_, 1, 1), lrtlist_).unsqueeze(0)
 
             seg_bev, valid_bev = self.get_seg_bev(lrtlist_cam, vislist_)
+            if self.get_motion:
+                # GT box velocity (ego frame) -> reference camera frame, painted per instance
+                R = cam_T_velo[0, :3, :3].numpy()
+                vel_bev = torch.zeros((2, self.Z, self.X))
+                vel_valid = torch.zeros((1, self.Z, self.X))
+                for n, v_ego in enumerate(self._box_vel):
+                    if not np.all(np.isfinite(v_ego)):
+                        continue
+                    v_cam = R @ v_ego
+                    m = seg_bev[0] == (n + 1)
+                    vel_bev[0][m], vel_bev[1][m] = float(v_cam[0]), float(v_cam[2])
+                    vel_valid[0][m] = 1.0
+                self._motion['vel_bev'], self._motion['vel_valid'] = vel_bev, vel_valid
             
             center_bev, offset_bev, size_bev, ry_bev, ycoord_bev = self.get_center_and_offset_bev(lrtlist_cam, seg_bev)
         else:
             seg_bev = torch.zeros((1, self.Z, self.X), dtype=torch.float32)
             valid_bev = torch.ones((1, self.Z, self.X), dtype=torch.float32)
+            if self.get_motion:
+                self._motion['vel_bev'] = torch.zeros((2, self.Z, self.X))
+                self._motion['vel_valid'] = torch.zeros((1, self.Z, self.X))
             center_bev = torch.zeros((1, self.Z, self.X), dtype=torch.float32)
             offset_bev = torch.zeros((2, self.Z, self.X), dtype=torch.float32)
             size_bev = torch.zeros((3, self.Z, self.X), dtype=torch.float32)
@@ -1214,6 +1266,7 @@ class VizData(NuscData):
         all_offset_bev = []
         all_radar_data = []
         all_egopose = []
+        all_motion = []
         for index_t in self.indices[index]:
             # print('grabbing index %d' % index_t)
             imgs, rots, trans, intrins, lidar0_data, lidar0_extra, lidar_data, lidar_extra, lrtlist, vislist, tidlist, scorelist, seg_bev, valid_bev, center_bev, offset_bev, size_bev, ry_bev, ycoord_bev, radar_data, egopose = self.get_single_item(index_t, cams, refcam_id=refcam_id)
@@ -1236,6 +1289,8 @@ class VizData(NuscData):
             all_offset_bev.append(offset_bev)
             all_radar_data.append(radar_data)
             all_egopose.append(egopose)
+            if self.get_motion:
+                all_motion.append(dict(self._motion))
 
         all_imgs = torch.stack(all_imgs)
         all_rots = torch.stack(all_rots)
@@ -1272,7 +1327,43 @@ class VizData(NuscData):
                         counter += 1
         all_tidlist = usable_tidlist
 
-        return all_imgs, all_rots, all_trans, all_intrins, all_lidar0_data, all_lidar0_extra, all_lidar_data, all_lidar_extra, all_lrtlist, all_vislist, all_tidlist, all_scorelist, all_seg_bev, all_valid_bev, all_center_bev, all_offset_bev, all_radar_data, all_egopose
+        out = (all_imgs, all_rots, all_trans, all_intrins, all_lidar0_data, all_lidar0_extra, all_lidar_data, all_lidar_extra, all_lrtlist, all_vislist, all_tidlist, all_scorelist, all_seg_bev, all_valid_bev, all_center_bev, all_offset_bev, all_radar_data, all_egopose)
+        if self.get_motion:
+            # indices 18..23: prev_imgs, cur_T_prev, dt, prev_valid, vel_bev, vel_valid (each with time dim)
+            keys = ('prev_imgs', 'cur_T_prev', 'dt', 'prev_valid', 'vel_bev', 'vel_valid')
+            out = out + tuple(torch.stack([m[k] for m in all_motion]) for k in keys)
+        if self.get_future_lidar > 0:
+            # last 3 entries: fut_lidar (1, K, 3, V0), fut_valid (1, K), cur_T_fut (1, K, 4, 4)
+            fut = self.get_future_lidar_data(self.ixes[self.indices[index][-1]], self.get_future_lidar)
+            out = out + tuple(x.unsqueeze(0) for x in fut)
+        return out
+
+    def get_future_lidar_data(self, rec, K, V0=30000):
+        """Future LIDAR_TOP keyframes t+1..t+K (one sweep each, in that keyframe's ego frame)."""
+        pts = torch.zeros((K, 3, V0))
+        valid = torch.zeros((K,))
+        cur_T_fut = torch.eye(4).repeat(K, 1, 1)
+        def ego_pose(r):
+            sd = self.nusc.get('sample_data', r['data']['LIDAR_TOP'])
+            return self.nusc.get('ego_pose', sd['ego_pose_token'])
+        p0 = ego_pose(rec)
+        cur_from_global = transform_matrix(p0['translation'], Quaternion(p0['rotation']), inverse=True)
+        r = rec
+        for k in range(K):
+            if r['next'] == '':
+                break
+            r = self.nusc.get('sample', r['next'])
+            xyz = get_lidar_data(self.nusc, r, nsweeps=1, min_distance=2.2, dataroot=self.dataroot)[:3]
+            n = xyz.shape[1]
+            if n > V0:
+                xyz = xyz[:, np.random.permutation(n)[:V0]]
+                n = V0
+            pts[k, :, :n] = torch.from_numpy(xyz).float()
+            pk = ego_pose(r)
+            global_from_fut = transform_matrix(pk['translation'], Quaternion(pk['rotation']), inverse=False)
+            cur_T_fut[k] = torch.from_numpy(cur_from_global @ global_from_fut).float()
+            valid[k] = 1.0
+        return pts, valid, cur_T_fut
 
 
 def worker_rnd_init(x):
@@ -1282,7 +1373,7 @@ def worker_rnd_init(x):
 def compile_data(version, dataroot, data_aug_conf, centroid, bounds, res_3d, bsz,
                  nworkers, shuffle=True, nsweeps=1, nworkers_val=1, seqlen=1, refcam_id=1, get_tids=False,
                  temporal_aug=False, use_radar_filters=False, do_shuffle_cams=True,
-                 rotate_radar_velocity=False):
+                 rotate_radar_velocity=False, get_motion=False, get_future_lidar=0):
 
     if 'lyft' in version:
         if LyftDataset is None:
@@ -1322,7 +1413,9 @@ def compile_data(version, dataroot, data_aug_conf, centroid, bounds, res_3d, bsz
         temporal_aug=temporal_aug,
         use_radar_filters=use_radar_filters,
         do_shuffle_cams=do_shuffle_cams,
-        rotate_radar_velocity=rotate_radar_velocity)
+        rotate_radar_velocity=rotate_radar_velocity,
+        get_motion=get_motion,
+        get_future_lidar=get_future_lidar)
     valdata = VizData(
         nusc,
         is_train=False,
@@ -1337,7 +1430,9 @@ def compile_data(version, dataroot, data_aug_conf, centroid, bounds, res_3d, bsz
         temporal_aug=False,
         use_radar_filters=use_radar_filters,
         do_shuffle_cams=False,
-        rotate_radar_velocity=rotate_radar_velocity)
+        rotate_radar_velocity=rotate_radar_velocity,
+        get_motion=get_motion,
+        get_future_lidar=get_future_lidar)
 
     trainloader = torch.utils.data.DataLoader(
         traindata,

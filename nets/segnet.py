@@ -157,10 +157,10 @@ class Decoder(nn.Module):
 
 import torchvision
 class Encoder_res101(nn.Module):
-    def __init__(self, C):
+    def __init__(self, C, pretrained=True):
         super().__init__()
         self.C = C
-        resnet = torchvision.models.resnet101(pretrained=True)
+        resnet = torchvision.models.resnet101(pretrained=pretrained)
         self.backbone = nn.Sequential(*list(resnet.children())[:-4])
         self.layer3 = resnet.layer3
 
@@ -293,9 +293,11 @@ class Segnet(nn.Module):
                  do_rgbcompress=True,
                  rand_flip=False,
                  latent_dim=128,
-                 encoder_type="res101"):
+                 encoder_type="res101",
+                 encoder_pretrained=True):
         super(Segnet, self).__init__()
         assert (encoder_type in ["res101", "res50", "effb0", "effb4"])
+        assert encoder_pretrained or encoder_type == "res101", "random init only implemented for res101"
 
         self.Z, self.Y, self.X = Z, Y, X
         self.use_radar = use_radar
@@ -312,7 +314,7 @@ class Segnet(nn.Module):
         # Encoder
         self.feat2d_dim = feat2d_dim = latent_dim
         if encoder_type == "res101":
-            self.encoder = Encoder_res101(feat2d_dim)
+            self.encoder = Encoder_res101(feat2d_dim, pretrained=encoder_pretrained)
         elif encoder_type == "res50":
             self.encoder = Encoder_res50(feat2d_dim)
         elif encoder_type == "effb0":

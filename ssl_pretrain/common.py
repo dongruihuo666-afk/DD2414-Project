@@ -25,7 +25,7 @@ def make_vox(device='cpu'):
 
 def make_loaders(data_dir, dset='trainval', res_scale=2, batch_size=1, nworkers=4, nsweeps=5,
                  augment=True, shuffle=True, do_shuffle_cams=True, nworkers_val=None,
-                 rotate_radar_velocity=True):
+                 rotate_radar_velocity=True, get_motion=False, get_future_lidar=0):
     """Simple-BEV loaders. Radar velocities are rotated into the ego frame by
     default; pass rotate_radar_velocity=False for official Simple-BEV
     checkpoints, which were trained on unrotated per-sensor velocities."""
@@ -41,16 +41,20 @@ def make_loaders(data_dir, dset='trainval', res_scale=2, batch_size=1, nworkers=
         res_3d=(Z, Y, X), bsz=batch_size, nworkers=nworkers,
         nworkers_val=nworkers if nworkers_val is None else nworkers_val, shuffle=shuffle,
         use_radar_filters=False, seqlen=1, nsweeps=nsweeps, do_shuffle_cams=do_shuffle_cams,
-        get_tids=True, rotate_radar_velocity=rotate_radar_velocity)
+        get_tids=True, rotate_radar_velocity=rotate_radar_velocity, get_motion=get_motion,
+        get_future_lidar=get_future_lidar)
 
 
 class Teachers:
     """Bundles the two frozen teachers behind the interface pretrain_step expects."""
 
-    def __init__(self, dino_model, depth_model, image_hw, short_side=448):
+    def __init__(self, dino_model, depth_model, image_hw, short_side=448, flow_model=None,
+                 flow_size=(224, 400)):
         from ssl_pretrain.teachers import teacher_size
-        self.dino_model, self.depth_model = dino_model, depth_model
+        # depth_model / dino_model may be None for objectives that do not use them
+        self.dino_model, self.depth_model, self.flow_model = dino_model, depth_model, flow_model
         self.size = teacher_size(*image_hw, short=short_side)
+        self.flow_size = tuple(flow_size)
 
     def dino(self, imgs01):
         from ssl_pretrain.teachers import dino_features
@@ -59,3 +63,7 @@ class Teachers:
     def depth(self, imgs01):
         from ssl_pretrain.teachers import metric_depth
         return metric_depth(self.depth_model, imgs01, self.size)
+
+    def flow(self, prev01, cur01):
+        from ssl_pretrain.flow import optical_flow
+        return optical_flow(self.flow_model, prev01, cur01, self.flow_size)
